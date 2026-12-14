@@ -1,0 +1,6 @@
+{"success":true,"currency":"usd","data":[
+ {"origin":"NYC","destination":"LAX","origin_airport":"JFK","destination_airport":"LAX","price":184,"airline":"B6","flight_number":"23","departure_at":"2026-12-10T13:59:00-05:00","return_at":"2026-12-17T08:00:00-08:00","transfers":0,"return_transfers":0,"duration":378,"link":"/search/NYC1012LAX17121"},
+ {"origin":"NYC","destination":"LAX","origin_airport":"EWR","destination_airport":"LAX","price":201,"airline":"UA","flight_number":"1521","departure_at":"2026-12-11T07:15:00-05:00","return_at":"2026-12-18T19:40:00-08:00","transfers":1,"return_transfers":1,"duration":455,"link":"/search/NYC1112LAX18121"},
+ {"origin":"NYC","destination":"MIA","origin_airport":"LGA","destination_airport":"MIA","price":96,"airline":"AA","flight_number":"1890","departure_at":"2026-12-12T09:05:00-05:00","return_at":"2026-12-19T16:30:00-05:00","transfers":0,"return_transfers":0,"duration":180,"link":"/search/NYC1212MIA19121"},
+ {"origin":"NYC","destination":"LAX","origin_airport":"JFK","destination_airport":"LAX","price":139,"airline":"B6","flight_number":"123","departure_at":"2026-12-20T23:30:00-05:00","return_at":null,"transfers":0,"return_transfers":0,"duration":385,"link":"/search/NYC2012LAX1"}
+]}

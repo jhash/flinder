@@ -1,0 +1,22 @@
+[package]
+name = "flinder-mcp"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+flinder-analytics = { path = "../analytics" }
+flinder-core = { path = "../core" }
+flinder-engine = { path = "../engine" }
+flinder-store = { path = "../store" }
+anyhow.workspace = true
+chrono.workspace = true
+rmcp = { version = "3.5", features = ["server", "transport-io", "transport-streamable-http-server", "macros"] }
+schemars = "1"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+rmcp = { version = "3.5", features = ["server", "client", "transport-io", "macros"] }
+flinder-engine = { path = "../engine", features = ["testing"] }

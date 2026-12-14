@@ -1,0 +1,30 @@
+[package]
+name = "flinder-engine"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+flinder-analytics = { path = "../analytics" }
+flinder-core = { path = "../core" }
+flinder-sources = { path = "../sources" }
+flinder-store = { path = "../store" }
+anyhow.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+libc = "0.2"
+serde.workspace = true
+tokio.workspace = true
+toml.workspace = true
+toml_edit = "0.22"
+tracing.workspace = true
+
+[dev-dependencies]
+flinder-engine = { path = ".", features = ["testing"] }
+base64.workspace = true
+prost.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

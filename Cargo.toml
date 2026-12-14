@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+async-trait = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+prost = "0.13"
+base64 = "0.22"
+rand = "0.9"
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "chrono", "json", "migrate"] }
+
+[profile.release.build-override]
+strip = false
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[[workspace.metadata.leptos]]
+name = "flinder"
+bin-package = "flinder"
+lib-package = "flinder-web"
+site-root = "target/site"
+site-pkg-dir = "pkg"
+style-file = "crates/web/style/main.css"
+assets-dir = "crates/web/public"
+site-addr = "127.0.0.1:3210"
+bin-features = ["ssr"]
+lib-features = ["hydrate"]
+lib-profile-release = "wasm-release"

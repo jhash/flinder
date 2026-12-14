@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_TARGET_DIR="$PWD/target"
+cargo leptos build --release
+cargo install --path crates/flinder --locked
+"$HOME/.cargo/bin/flinder" install-assets
+scripts/notifier || echo "Flinder.app notifier not ready; alerts fall back to osascript"
+status="$("$HOME/.cargo/bin/flinder" web status)"
+if [[ "$status" == *"Loaded: yes"* ]]; then
+  "$HOME/.cargo/bin/flinder" web restart
+else
+  "$HOME/.cargo/bin/flinder" web install
+fi

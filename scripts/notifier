@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src="packaging/notifier"
+build="target/notifier"
+app="$build/Flinder.app"
+dest="${FLINDER_NOTIFIER_DIR:-$HOME/Applications}/Flinder.app"
+
+rm -rf "$build"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$build/Flinder.iconset"
+cp "$src/Info.plist" "$app/Contents/Info.plist"
+swiftc -O -swift-version 5 -o "$app/Contents/MacOS/flinder-notify" "$src/main.swift"
+
+sips -s format png -z 824 824 crates/web/public/favicon.svg --out "$build/icon.png" >/dev/null
+sips --padToHeightWidth 1024 1024 "$build/icon.png" >/dev/null
+for size in 16 32 128 256 512; do
+  sips -z "$size" "$size" "$build/icon.png" --out "$build/Flinder.iconset/icon_${size}x${size}.png" >/dev/null
+  double=$((size * 2))
+  sips -z "$double" "$double" "$build/icon.png" --out "$build/Flinder.iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$build/Flinder.iconset" -o "$app/Contents/Resources/Flinder.icns"
+
+codesign --force --sign - "$app"
+
+mkdir -p "$(dirname "$dest")"
+rm -rf "$dest"
+cp -R "$app" "$dest"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest"
+echo "installed $dest"
+echo "If macOS asks, click Allow so Flinder can post price alerts."
+"$dest/Contents/MacOS/flinder-notify" --setup

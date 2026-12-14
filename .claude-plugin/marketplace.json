@@ -1,0 +1,15 @@
+{
+  "name": "flinder",
+  "description": "Flinder flight price tracker for Claude Code",
+  "owner": {
+    "name": "Jake Hash",
+    "url": "https://github.com/jhash"
+  },
+  "plugins": [
+    {
+      "name": "flinder",
+      "source": "./plugin",
+      "description": "Search, compare and track flight prices through a Flinder server over remote MCP"
+    }
+  ]
+}

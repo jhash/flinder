@@ -1,0 +1,59 @@
+New York	NYC	-300	JFK,LGA,EWR
+Los Angeles		-480	LAX,BUR,LGB,SNA,ONT
+San Francisco Bay Area		-480	SFO,OAK,SJC
+Chicago	CHI	-360	ORD,MDW
+Washington	WAS	-300	DCA,IAD,BWI
+Boston		-300	BOS,PVD,MHT
+South Florida		-300	MIA,FLL,DJT
+Dallas–Fort Worth		-360	DFW,DAL
+Houston		-360	IAH,HOU
+Atlanta		-300	ATL
+Philadelphia		-300	PHL
+Detroit	DTT	-300	DTW
+Seattle		-480	SEA,PAE
+Portland		-480	PDX
+Denver		-420	DEN
+Phoenix		-420	PHX,AZA
+Las Vegas		-480	LAS
+San Diego		-480	SAN
+Salt Lake City		-420	SLC
+Minneapolis–Saint Paul		-360	MSP
+Orlando		-300	MCO,SFB
+Tampa Bay		-300	TPA,PIE
+Charlotte		-300	CLT
+Raleigh–Durham		-300	RDU
+Nashville		-360	BNA
+Austin		-360	AUS
+Honolulu		-600	HNL
+Toronto	YTO	-300	YYZ,YTZ
+Montreal	YMQ	-300	YUL
+Vancouver		-480	YVR
+Mexico City		-360	MEX,NLU
+London	LON	0	LHR,LGW,STN,LTN,LCY,SEN
+Paris	PAR	60	CDG,ORY
+Amsterdam		60	AMS
+Frankfurt		60	FRA
+Berlin		60	BER
+Madrid		60	MAD
+Barcelona		60	BCN
+Lisbon		0	LIS
+Dublin		0	DUB
+Milan	MIL	60	MXP,LIN,BGY
+Rome	ROM	60	FCO,CIA
+Stockholm	STO	60	ARN,BMA
+Istanbul		180	IST,SAW
+Dubai		240	DXB,DWC
+Tokyo	TYO	540	HND,NRT
+Osaka	OSA	540	KIX,ITM
+Seoul	SEL	540	ICN,GMP
+Beijing	BJS	480	PEK,PKX
+Shanghai		480	PVG,SHA
+Hong Kong		480	HKG
+Singapore		480	SIN
+Bangkok		420	BKK,DMK
+Jakarta	JKT	420	CGK
+Sydney		600	SYD
+Melbourne		600	MEL,AVV
+São Paulo	SAO	-180	GRU,CGH,VCP
+Rio de Janeiro	RIO	-180	GIG,SDU
+Buenos Aires	BUE	-180	EZE,AEP

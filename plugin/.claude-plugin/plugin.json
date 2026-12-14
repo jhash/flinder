@@ -1,0 +1,13 @@
+{
+  "name": "flinder",
+  "version": "0.1.0",
+  "description": "Search, compare and track flight prices with Flinder: connects Claude to a Flinder server's /mcp endpoint and teaches it how to use the tools",
+  "author": {
+    "name": "Jake Hash",
+    "url": "https://github.com/jhash"
+  },
+  "homepage": "https://github.com/jhash/flinder",
+  "repository": "https://github.com/jhash/flinder",
+  "license": "MIT",
+  "keywords": ["flights", "travel", "price-tracking", "mcp"]
+}

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "flinder": {
+      "type": "http",
+      "url": "${FLINDER_MCP_URL:-http://127.0.0.1:3210/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${FLINDER_MCP_TOKEN:-}"
+      }
+    }
+  }
+}

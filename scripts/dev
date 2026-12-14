@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CARGO_TARGET_DIR="$PWD/target"
+port="${FLINDER_DEV_PORT:-3217}"
+exec cargo leptos watch "$@" -- serve --port "$port"

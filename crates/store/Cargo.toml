@@ -1,0 +1,17 @@
+[package]
+name = "flinder-store"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+flinder-core = { path = "../core" }
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
