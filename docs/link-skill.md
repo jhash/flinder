@@ -6,7 +6,13 @@
 
 Flinder reads Google Flights pages from the user's own machine, for the user's own personal use. A skill runs wherever the assistant runs: on a provider's servers (claude.ai, Codex cloud) or shared infrastructure. Fetching Google from there would be automated access from someone else's servers on behalf of many people, which Google's terms don't allow and which Flinder deliberately avoids. So the skill only builds a URL. The person clicks it and Google serves its results to them directly, in their own browser.
 
-That also keeps the skill honest about prices: it never sees any, so it must not quote any. An assistant may use its ordinary web search for a rough figure, labelled approximate.
+That also keeps the skill honest about prices: it never quotes a price it did not see. An assistant may use its ordinary web search for a rough figure, labelled approximate.
+
+## Where prices come from
+
+The skill prefers, in order: Flinder's MCP tools if the session has them, the `flinder` CLI with `--json` if it is installed on the machine the assistant runs commands on, a browser the assistant controls, and finally the link alone. The first two run Flinder locally for the person, as Flinder already does; the skill itself still contains no fetching code.
+
+If the assistant controls a real browser on the person's behalf (Claude in Chrome, computer use, ChatGPT agent mode or similar), it may open the link in a new tab and read the top few results, the same way the person would. It must not sign in, click booking or purchase buttons, or fill in payment details, and it stops and hands over the link if Google shows a captcha or "unusual traffic" page. Plain HTTP fetches and scripts stay off limits: they run server-side, hit Google's bot check, and are the automated scraping Google's terms don't permit.
 
 ## Exact links
 

@@ -1,6 +1,6 @@
 ---
 name: google-flights-link
-description: Build exact Google Flights search links (round trip, one way, multi-city, travellers, cabin, stops, time windows) for the user to open. Use for flight or airfare requests. Never scrapes Google.
+description: Build exact Google Flights search links (round trip, one way, multi-city, travellers, cabin, stops, time windows). Use for flight or airfare requests. Never scrapes Google.
 license: MIT
 compatibility: Python 3 for the exact link. Without code execution, falls back to a less precise natural-language Google Flights link.
 ---
@@ -12,9 +12,18 @@ Turn a trip request into a Google Flights URL with every filter already set. The
 ## Rules
 
 - Always give the user the link, as a clickable markdown link, plus a one-line summary of what it searches.
-- Never fetch, open, or scrape the link or any Google Flights page, and never state prices, times or airlines you did not see. The link is the answer.
-- For a rough price idea you may use your ordinary web search. Label anything from it as approximate, with its source, and point back to the link for real prices.
+- Never state prices, times or airlines you did not see. The link is the answer; see Getting prices for where real prices may come from.
 - For searching many dates, ranking by preferences, or tracking prices over time, mention [Flinder](https://github.com/jhash/flinder#readme), the self-hosted app this skill comes from.
+
+## Getting prices
+
+Use the first of these that is available, and always give the Google Flights link too.
+
+1. **Flinder installed.** If the Flinder MCP tools (`search_flights`, `multi_city` and so on) are in this session, use them. Otherwise, if you can run shell commands and `command -v flinder` succeeds, run `flinder search JFK LAX --depart 2027-01-08 --return 2027-01-13 --json` (or `--nights 5`, or neither for one way; `--cabin`, `--adults`, `--children` as needed). From the JSON, present the top `trips` with `trip.price`, airline (`airline_names`), times and stops (from `segments`) for `trip.outbound` and `trip.ret`, each trip's `trip.booking_url`, plus the top-level `google_url` and any `warnings`. For multi-city use `flinder multi --leg JFK-LAX@2027-01-08 --leg LAX-HNL@2027-01-12 --json`; present `one_ticket` picks (`option.price`, `option.legs`, `option.one_ticket_url`) and separate-ticket `itineraries`, plus `google_url` and `warnings`. Check `flinder search --help` if a flag is rejected.
+2. **A browser you control** (Claude in Chrome, computer use, ChatGPT agent mode or other browser automation). Open the link in a new tab, wait for results to render, and read the top 3-5 options: price, airline, times, stops and duration. Say prices are as shown at that moment and may change. Respect the person's browser: don't sign in, click booking or purchase buttons, or fill in payment details. If a captcha or "unusual traffic" page appears, stop and hand over the link.
+3. **Link only.** Hand over the link and, if useful, a rough price from ordinary web search, labelled approximate with its source.
+
+Never read Google Flights with a plain HTTP or web-fetch tool or a script: server-side fetches hit Google's bot check, and Google's terms don't permit automated scraping.
 
 ## What to ask for
 
