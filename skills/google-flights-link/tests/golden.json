@@ -1,0 +1,144 @@
+[
+  {
+    "input": {
+      "depart": "2027-01-08",
+      "from": "JFK",
+      "to": "LAX"
+    },
+    "name": "one_way",
+    "url": "https://www.google.com/travel/flights?tfs=GhoSCjIwMjctMDEtMDhqBRIDSkZLcgUSA0xBWEABSAGYAQI&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "arrive_window": "-21:30",
+      "depart": "2027-01-08",
+      "depart_window": "08:00-12:00",
+      "from": "JFK",
+      "return": "2027-01-13",
+      "return_arrive_window": "06:15-23:59",
+      "return_depart_window": "17:00-",
+      "to": "LAX"
+    },
+    "name": "round_trip_time_windows",
+    "url": "https://www.google.com/travel/flights?tfs=GiISCjIwMjctMDEtMDhACEgLUABYFWoFEgNKRktyBRIDTEFYGiISCjIwMjctMDEtMTNAEUgXUAZYF2oFEgNMQVhyBRIDSkZLQAFIAZgBAQ&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "depart": "2027-03-14",
+      "from": "SFO",
+      "return": "2027-03-24",
+      "return_depart_window": "10:00-14:00",
+      "to": "LIS"
+    },
+    "name": "round_trip_return_window_only",
+    "url": "https://www.google.com/travel/flights?tfs=GhoSCjIwMjctMDMtMTRqBRIDU0ZPcgUSA0xJUxoiEgoyMDI3LTAzLTI0QApIDVAAWBdqBRIDTElTcgUSA1NGT0ABSAGYAQE&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "arrive_window": "-00:30",
+      "depart": "2027-02-01",
+      "from": "BOS",
+      "to": "ORD"
+    },
+    "name": "one_way_arrive_window_only",
+    "url": "https://www.google.com/travel/flights?tfs=GiISCjIwMjctMDItMDFAAEgXUABYAGoFEgNCT1NyBRIDT1JEQAFIAZgBAg&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "depart": "2027-01-08",
+      "from": "NYC",
+      "return": "2027-01-13",
+      "to": "LAX"
+    },
+    "name": "nyc_city_wide_round_trip",
+    "url": "https://www.google.com/travel/flights?tfs=GiISCjIwMjctMDEtMDhqDQgCEgkvbS8wMl8yODZyBRIDTEFYGiISCjIwMjctMDEtMTNqBRIDTEFYcg0IAhIJL20vMDJfMjg2QAFIAZgBAQ&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "adults": 2,
+      "cabin": "premium_economy",
+      "children": 2,
+      "depart": "2027-06-20",
+      "from": "SEA",
+      "infants_in_seat": 1,
+      "infants_on_lap": 1,
+      "return": "2027-06-30",
+      "to": "HNL"
+    },
+    "name": "family_premium_economy",
+    "url": "https://www.google.com/travel/flights?tfs=GhoSCjIwMjctMDYtMjBqBRIDU0VBcgUSA0hOTBoaEgoyMDI3LTA2LTMwagUSA0hOTHIFEgNTRUFAAUABQAJAAkAEQANIApgBAQ&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "cabin": "business",
+      "currency": "EUR",
+      "depart": "2027-04-02",
+      "from": "CDG",
+      "max_stops": 0,
+      "to": "JFK"
+    },
+    "name": "business_nonstop_eur",
+    "url": "https://www.google.com/travel/flights?tfs=GhwSCjIwMjctMDQtMDIoAGoFEgNDREdyBRIDSkZLQAFIA5gBAg&tfu=EgQIABABIgA&hl=en&curr=EUR"
+  },
+  {
+    "input": {
+      "legs": [
+        {
+          "date": "2027-01-08",
+          "depart_window": "08:00-12:00",
+          "from": "JFK",
+          "to": "LAX"
+        },
+        {
+          "arrive_window": "-20:00",
+          "date": "2027-01-12",
+          "from": "LAX",
+          "to": "HNL"
+        },
+        {
+          "date": "2027-01-18",
+          "from": "HNL",
+          "to": "JFK"
+        }
+      ],
+      "max_stops": 1
+    },
+    "name": "multi_city_windows_one_stop",
+    "url": "https://www.google.com/travel/flights?tfs=GiQSCjIwMjctMDEtMDgoAUAISAtQAFgXagUSA0pGS3IFEgNMQVgaJBIKMjAyNy0wMS0xMigBQABIF1AAWBNqBRIDTEFYcgUSA0hOTBocEgoyMDI3LTAxLTE4KAFqBRIDSE5McgUSA0pGS0ABSAGYAQM&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "adults": 2,
+      "cabin": "first",
+      "legs": [
+        {
+          "date": "2027-05-01",
+          "from": "NYC",
+          "to": "/m/04jpl"
+        },
+        {
+          "date": "2027-05-10",
+          "depart_window": "09:00-",
+          "from": "CDG",
+          "to": "NYC"
+        }
+      ]
+    },
+    "name": "multi_city_city_entities_first",
+    "url": "https://www.google.com/travel/flights?tfs=GikSCjIwMjctMDUtMDFqDQgCEgkvbS8wMl8yODZyDAgCEggvbS8wNGpwbBoqEgoyMDI3LTA1LTEwQAlIF1AAWBdqBRIDQ0RHcg0IAhIJL20vMDJfMjg2QAFAAUgEmAED&tfu=EgQIABABIgA&hl=en&curr=USD"
+  },
+  {
+    "input": {
+      "adults": 1,
+      "children": 1,
+      "currency": "GBP",
+      "depart": "2027-11-01",
+      "from": "LHR",
+      "max_stops": 2,
+      "return": "2027-11-21",
+      "to": "SYD"
+    },
+    "name": "round_trip_two_stops_gbp",
+    "url": "https://www.google.com/travel/flights?tfs=GhwSCjIwMjctMTEtMDEoAmoFEgNMSFJyBRIDU1lEGhwSCjIwMjctMTEtMjEoAmoFEgNTWURyBRIDTEhSQAFAAkgBmAEB&tfu=EgQIABABIgA&hl=en&curr=GBP"
+  }
+]

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+skill=google-flights-link
+out="${1:-$PWD/target/$skill.zip}"
+mkdir -p "$(dirname "$out")"
+rm -f "$out"
+(cd skills && zip -qr "$out" "$skill" -x "$skill/tests/*" "*/__pycache__/*" "*.pyc" "*/.DS_Store")
+echo "$out"
