@@ -1,0 +1,19 @@
+# Google Flights link skill
+
+`skills/google-flights-link` lets any assistant that supports [Agent Skills](https://agentskills.io/specification) hand the user an exact Google Flights search link without Flinder installed.
+
+## Why link-only
+
+Flinder reads Google Flights pages from the user's own machine, for the user's own personal use. A skill runs wherever the assistant runs: on a provider's servers (claude.ai, Codex cloud) or shared infrastructure. Fetching Google from there would be automated access from someone else's servers on behalf of many people, which Google's terms don't allow and which Flinder deliberately avoids. So the skill only builds a URL. The person clicks it and Google serves its results to them directly, in their own browser.
+
+That also keeps the skill honest about prices: it never sees any, so it must not quote any. An assistant may use its ordinary web search for a rough figure, labelled approximate.
+
+## Exact links
+
+The `tfs` parameter is a base64url protobuf. `scripts/flights_link.py` is a stdlib-only port of `crates/sources/src/google/tfs.rs` (`search_url_within` and `multi_city_search_url`): same field order, passenger codes, cabin and trip codes, Knowledge Graph city ids (`/m/...` with kind 2) and hour rounding for time windows. Booking links are not ported because they need specific flights that only a search returns.
+
+Parity is enforced by a golden file. `crates/sources/tests/link_skill_golden.rs` encodes ten varied searches with Flinder's encoder and fails if `skills/google-flights-link/tests/golden.json` is out of date (regenerate with `FLINDER_UPDATE_GOLDEN=1 cargo test -p flinder-sources --test link_skill_golden`). The Python test asserts the script produces byte-identical URLs for every case. CI runs both.
+
+## Fallback
+
+Without code execution the skill gives `https://www.google.com/travel/flights?q=...` with a sentence like "Flights to LAX from JFK on 2027-01-08 through 2027-01-13". Google parses it itself, so airports and dates carry over but other filters may not.

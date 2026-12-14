@@ -162,6 +162,14 @@ export FLINDER_MCP_TOKEN="<output of flinder mcp-token>"
 
 Or in one step on Claude Code 2.1.275 or later: `/plugin install flinder --marketplace jhash/flinder`. From a shell: `claude plugin marketplace add jhash/flinder` and `claude plugin install flinder@flinder`. If a machine also has the stdio server from `claude mcp add`, remove one of the two so the tools aren't listed twice.
 
+## No-install link skill
+
+[`skills/google-flights-link`](skills/google-flights-link/SKILL.md) is a standalone [Agent Skill](https://agentskills.io/specification) for assistants without Flinder. It turns a trip request into an exact Google Flights search link (one way, round trip or multi-city, whole-city searches like NYC, travellers, cabin, stops and time windows) with a dependency-free Python script that runs offline, encoded exactly like Flinder's own links. It never fetches Google: the person clicks the link and sees Google's results themselves. See [docs/link-skill.md](docs/link-skill.md).
+
+- Claude Code: `/plugin install google-flights-link --marketplace jhash/flinder` (or `/plugin marketplace add jhash/flinder`, then `/plugin install google-flights-link@flinder`).
+- claude.ai: run `scripts/package-skill`, which writes `target/google-flights-link.zip`, then upload the zip under [Customize > Skills](https://claude.ai/customize/skills) (code execution must be on in Settings > Capabilities).
+- Other tools that support Agent Skills: copy the `skills/google-flights-link` folder into the tool's skills directory, for example `~/.agents/skills/` for [Codex](https://learn.chatgpt.com/docs/build-skills).
+
 ## License
 
 [MIT](LICENSE)

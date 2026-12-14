@@ -10,6 +10,22 @@
       "name": "flinder",
       "source": "./plugin",
       "description": "Search, compare and track flight prices through a Flinder server over remote MCP"
+    },
+    {
+      "name": "google-flights-link",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/google-flights-link"],
+      "description": "Build exact Google Flights search links offline (one way, round trip, multi-city, time windows); no Flinder server needed",
+      "version": "0.1.0",
+      "author": {
+        "name": "Jake Hash",
+        "url": "https://github.com/jhash"
+      },
+      "homepage": "https://github.com/jhash/flinder",
+      "repository": "https://github.com/jhash/flinder",
+      "license": "MIT",
+      "keywords": ["flights", "travel", "google-flights", "skill"]
     }
   ]
 }
