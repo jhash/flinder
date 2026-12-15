@@ -32,6 +32,7 @@ fn one_way(depart: &str) -> TripDates {
 
 fn request(origins: &[&str], dates: TripDates) -> SearchRequest {
     SearchRequest {
+        max_stops: None,
         origins: origins.iter().map(|o| o.to_string()).collect(),
         destination: "LAX".into(),
         dates,
@@ -2166,4 +2167,175 @@ async fn nonstop_only_search_with_no_flights_at_all_is_still_no_results() {
 
     assert_eq!(outcome.pairs[0].error.as_deref(), Some("no results"));
     assert!(outcome.warnings.is_empty());
+}
+
+fn with_stop_limit(dates: TripDates, max_stops: u8) -> SearchRequest {
+    SearchRequest {
+        max_stops: Some(max_stops),
+        ..request(&["JFK"], dates)
+    }
+}
+
+fn via_ord_and_den(
+    from: &str,
+    to: &str,
+    number: &str,
+    day: &str,
+    price: i64,
+) -> flinder_core::Itinerary {
+    let mut trip = via_ord(from, "DEN", number, day, price);
+    let last = flight(
+        "DEN",
+        to,
+        &format!("{number}2"),
+        &format!("{day} 15:00"),
+        &format!("{day} 17:00"),
+        price,
+    );
+    trip.segments.extend(last.segments);
+    trip.total_duration_min = 540;
+    trip
+}
+
+#[tokio::test]
+async fn an_explicit_stop_limit_never_widens_to_more_stops() {
+    let day = pair("2030-03-10", None);
+    let google = Arc::new(FakeSource::new().with_itineraries(
+        "JFK",
+        "LAX",
+        day,
+        vec![via_ord("JFK", "LAX", "XX1", "2030-03-10", 250)],
+    ));
+    let engine = nonstop_only_engine(google.clone()).await;
+
+    let outcome = engine
+        .search(&with_stop_limit(one_way("2030-03-10"), 0))
+        .await
+        .unwrap();
+
+    assert!(outcome.trips.is_empty());
+    assert!(outcome.pairs[0].ranked.is_empty());
+    assert_eq!(
+        outcome.warnings,
+        vec!["No nonstop trips found; this search is limited to nonstop flights"]
+    );
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(0)]);
+}
+
+#[tokio::test]
+async fn an_explicit_stop_limit_never_widens_the_returns() {
+    let dates = march_pair();
+    let google = Arc::new(
+        FakeSource::new()
+            .with_itineraries("JFK", "LAX", dates, vec![outbound("XX1", 400)])
+            .with_returns(
+                "JFK",
+                "LAX",
+                dates,
+                "XX1",
+                vec![via_ord("LAX", "JFK", "XX7", "2030-03-17", 380)],
+            ),
+    );
+    let engine = engine(google.clone(), None, Config::default()).await;
+
+    let outcome = engine
+        .search(&with_stop_limit(week_in_march(), 0))
+        .await
+        .unwrap();
+
+    assert!(outcome.trips.iter().all(|t| !t.trip.is_complete()));
+    assert!(outcome.warnings.contains(
+        &"No nonstop trips found; this search is limited to nonstop flights".to_string()
+    ));
+    let stops: Vec<Option<u8>> = google
+        .return_calls()
+        .iter()
+        .map(|(q, _)| q.max_stops)
+        .collect();
+    assert_eq!(stops, vec![Some(0)]);
+}
+
+#[tokio::test]
+async fn an_explicit_stop_limit_overrides_the_preference() {
+    let day = pair("2030-03-10", None);
+    let google = Arc::new(FakeSource::new().with_itineraries(
+        "JFK",
+        "LAX",
+        day,
+        vec![
+            via_ord("JFK", "LAX", "XX1", "2030-03-10", 250),
+            via_ord_and_den("JFK", "LAX", "XX3", "2030-03-10", 100),
+        ],
+    ));
+    let engine = nonstop_only_engine(google.clone()).await;
+
+    let outcome = engine
+        .search(&with_stop_limit(one_way("2030-03-10"), 1))
+        .await
+        .unwrap();
+
+    let prices: Vec<i64> = outcome.trips.iter().map(|t| t.trip.price.amount).collect();
+    assert_eq!(prices, vec![250]);
+    assert!(outcome.warnings.is_empty());
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(1)]);
+}
+
+#[tokio::test]
+async fn an_explicit_stop_limit_drops_longer_legs_google_lets_through() {
+    let dates = march_pair();
+    let google = Arc::new(
+        FakeSource::new()
+            .ignoring_stop_filter()
+            .with_itineraries(
+                "JFK",
+                "LAX",
+                dates,
+                vec![
+                    outbound("XX1", 400),
+                    via_ord_and_den("JFK", "LAX", "XX3", "2030-03-10", 90),
+                ],
+            )
+            .with_returns(
+                "JFK",
+                "LAX",
+                dates,
+                "XX1",
+                vec![
+                    via_ord_and_den("LAX", "JFK", "XX5", "2030-03-17", 380),
+                    via_ord("LAX", "JFK", "XX7", "2030-03-17", 520),
+                ],
+            ),
+    );
+    let engine = engine(google, None, Config::default()).await;
+
+    let outcome = engine
+        .search(&with_stop_limit(week_in_march(), 1))
+        .await
+        .unwrap();
+
+    assert!(!outcome.trips.is_empty());
+    for ranked in &outcome.trips {
+        assert!(ranked.trip.outbound.stops() <= 1);
+        assert!(ranked.trip.ret.as_ref().unwrap().stops() <= 1);
+    }
+    assert!(
+        outcome.pairs[0]
+            .ranked
+            .iter()
+            .all(|r| r.itinerary.stops() <= 1)
+    );
+    assert_eq!(outcome.trips[0].trip.price.amount, 520);
+}
+
+#[tokio::test]
+async fn a_stop_limit_above_googles_filter_is_rejected() {
+    let engine = engine(Arc::new(FakeSource::new()), None, Config::default()).await;
+    let error = engine
+        .search(&with_stop_limit(one_way("2030-03-10"), 3))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("max_stops must be 0, 1 or 2"), "{error}");
 }

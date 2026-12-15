@@ -1057,6 +1057,111 @@ async fn update_trip_changes_only_the_fields_passed() {
 }
 
 #[tokio::test]
+async fn update_trip_sets_and_clears_the_stop_limit_and_resets_history() {
+    let (client, store) = connect_with_store(FakeSource::new()).await;
+    let id = track_with_history(
+        &client,
+        &store,
+        json!({"to": "LIS", "from": "SFO", "depart": day(30), "name": "Lisbon"}),
+    )
+    .await;
+    let tracked = json_of(&call(&client, "get_trip", json!({"trip_id": id})).await);
+    assert!(tracked["max_stops"].is_null());
+
+    let limited = json_of(
+        &call(
+            &client,
+            "update_trip",
+            json!({"trip_id": id, "max_stops": 1}),
+        )
+        .await,
+    );
+    assert_eq!(limited["changed"], json!(["max_stops"]));
+    assert_eq!(limited["history_reset"], true);
+    assert_eq!(limited["trip"]["max_stops"], 1);
+    assert!(store.observations(id).await.unwrap().is_empty());
+
+    let renamed = json_of(
+        &call(
+            &client,
+            "update_trip",
+            json!({"trip_id": id, "name": "Lisbon again"}),
+        )
+        .await,
+    );
+    assert_eq!(renamed["trip"]["max_stops"], 1);
+    assert_eq!(renamed["history_reset"], false);
+
+    let cleared = json_of(
+        &call(
+            &client,
+            "update_trip",
+            json!({"trip_id": id, "max_stops": null}),
+        )
+        .await,
+    );
+    assert_eq!(cleared["changed"], json!(["max_stops"]));
+    assert_eq!(cleared["history_reset"], true);
+    assert!(cleared["trip"]["max_stops"].is_null());
+    assert_eq!(store.get_trip(id).await.unwrap().unwrap().max_stops, None);
+
+    let too_many = call(
+        &client,
+        "update_trip",
+        json!({"trip_id": id, "max_stops": 3}),
+    )
+    .await;
+    assert_eq!(too_many.is_error, Some(true));
+    assert!(text(&too_many).contains("max_stops must be 0, 1 or 2"));
+}
+
+#[tokio::test]
+async fn track_trip_and_list_trips_carry_the_stop_limit() {
+    let client = connect(FakeSource::new()).await;
+    let tracked = json_of(
+        &call(
+            &client,
+            "track_trip",
+            json!({"to": "BUR", "depart": day(30), "max_stops": 1}),
+        )
+        .await,
+    );
+    assert_eq!(tracked["max_stops"], 1);
+    let listed = json_of(&call(&client, "list_trips", json!({})).await);
+    assert_eq!(listed[0]["max_stops"], 1);
+    let rejected = call(
+        &client,
+        "track_trip",
+        json!({"to": "BUR", "depart": day(30), "max_stops": 5}),
+    )
+    .await;
+    assert_eq!(rejected.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn search_flights_passes_its_stop_limit_to_google() {
+    let when = day(30);
+    let google = Arc::new(FakeSource::new().with_itineraries(
+        "JFK",
+        "LAX",
+        dates(&when),
+        vec![itinerary("JFK", "LAX", 300)],
+    ));
+    let (client, _store) = connect_with_calendar(google.clone(), None).await;
+    let body = json_of(
+        &call(
+            &client,
+            "search_flights",
+            json!({"to": "LAX", "from": "JFK", "depart": when, "max_stops": 0}),
+        )
+        .await,
+    );
+    assert_eq!(body["results"].as_array().unwrap().len(), 1);
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(0)]);
+}
+
+#[tokio::test]
 async fn update_trip_merges_dates() {
     let (client, store) = connect_with_store(FakeSource::new()).await;
     let id = track(

@@ -108,8 +108,16 @@ pub struct SearchArgs {
     pub cabin: CabinArg,
     #[command(flatten)]
     pub party: PartyArgs,
+    #[arg(long, value_parser = parse_stop_limit, help = STOP_LIMIT_HELP)]
+    pub max_stops: Option<u8>,
     #[arg(long)]
     pub json: bool,
+}
+
+const STOP_LIMIT_HELP: &str = "Most stops per leg, 0-2, as a hard limit (default: the max_stops preference, which widens when nothing fits)";
+
+fn parse_stop_limit(text: &str) -> anyhow::Result<u8> {
+    flinder_core::check_stop_limit(text.parse()?)
 }
 
 #[derive(Args)]
@@ -175,6 +183,8 @@ pub struct TrackArgs {
     pub target: Option<i64>,
     #[command(flatten)]
     pub party: PartyArgs,
+    #[arg(long, value_parser = parse_stop_limit, help = STOP_LIMIT_HELP)]
+    pub max_stops: Option<u8>,
 }
 
 #[derive(Args)]

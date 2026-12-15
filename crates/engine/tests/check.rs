@@ -30,6 +30,7 @@ async fn engine(google: Arc<FakeSource>, name: &str) -> Engine {
 
 fn new_trip(name: &str, origin: &str, target: Option<i64>) -> NewTrip {
     NewTrip {
+        max_stops: None,
         times: Default::default(),
         name: name.into(),
         origin: origin.into(),
@@ -896,4 +897,88 @@ async fn rules_hitting_the_same_fare_share_a_line() {
         sent[0].url.as_deref(),
         Some(format!("http://localhost:3210/trips/{id}").as_str())
     );
+}
+
+fn one_stop(price: i64) -> flinder_core::Itinerary {
+    let mut trip = flight(
+        "JFK",
+        "ORD",
+        "XX1",
+        "2030-06-10 08:00",
+        "2030-06-10 10:00",
+        price,
+    );
+    let onward = flight(
+        "ORD",
+        "LAX",
+        "XX2",
+        "2030-06-10 11:00",
+        "2030-06-10 14:00",
+        price,
+    );
+    trip.segments.extend(onward.segments);
+    trip.total_duration_min = 360;
+    trip
+}
+
+async fn engine_allowing_one_stop(google: Arc<FakeSource>, name: &str) -> Engine {
+    let engine = engine(google, name).await;
+    let mut prefs = engine.store.load_prefs().await.unwrap();
+    prefs.max_stops = Some(1);
+    engine.store.save_prefs(&prefs).await.unwrap();
+    engine
+}
+
+fn nonstop_and_one_stop() -> Arc<FakeSource> {
+    Arc::new(FakeSource::new().with_itineraries(
+        "JFK",
+        "LAX",
+        day(),
+        vec![itinerary("JFK", "LAX", 400), one_stop(150)],
+    ))
+}
+
+#[tokio::test]
+async fn a_trip_stop_limit_overrides_the_preference_in_checks() {
+    let google = nonstop_and_one_stop();
+    let engine = engine_allowing_one_stop(google.clone(), "trip-stops").await;
+    let id = engine
+        .store
+        .add_trip(NewTrip {
+            max_stops: Some(0),
+            ..new_trip("Nonstop", "JFK", None)
+        })
+        .await
+        .unwrap();
+
+    engine
+        .check(CheckMode::Force, at(5, 7, 0), &RecordingNotifier::default())
+        .await
+        .unwrap();
+
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(0)]);
+    let observations = engine.store.observations(id).await.unwrap();
+    assert_eq!(observations[0].cheapest_price, Some(400));
+}
+
+#[tokio::test]
+async fn a_trip_without_a_stop_limit_follows_the_preference_in_checks() {
+    let google = nonstop_and_one_stop();
+    let engine = engine_allowing_one_stop(google.clone(), "global-stops").await;
+    let id = engine
+        .store
+        .add_trip(new_trip("Any", "JFK", None))
+        .await
+        .unwrap();
+
+    engine
+        .check(CheckMode::Force, at(5, 7, 0), &RecordingNotifier::default())
+        .await
+        .unwrap();
+
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(1)]);
+    let observations = engine.store.observations(id).await.unwrap();
+    assert_eq!(observations[0].cheapest_price, Some(150));
 }

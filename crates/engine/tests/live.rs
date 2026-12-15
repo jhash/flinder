@@ -30,6 +30,7 @@ async fn live_round_trip_produces_a_booking_link_for_both_legs() {
         Config::default(),
     );
     let request = SearchRequest {
+        max_stops: None,
         times: Default::default(),
         origins: vec!["JFK".into()],
         destination: "LAX".into(),

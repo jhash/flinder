@@ -221,6 +221,7 @@ impl Engine {
             cabin: trip.cabin,
             passengers: trip.passengers,
             times: trip.times,
+            max_stops: trip.max_stops,
         };
         let outcome = match self.search(&request).await {
             Ok(outcome) => outcome,

@@ -61,6 +61,7 @@ async fn trip_series_merges_stored_google_history() {
     let id = engine
         .store
         .add_trip(NewTrip {
+            max_stops: None,
             times: Default::default(),
             name: "T".into(),
             origin: String::new(),

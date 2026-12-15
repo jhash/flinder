@@ -79,6 +79,7 @@ flinder search JFK LIS --depart 2026-12-20 --return 2027-01-02..2027-01-05
 flinder search JFK LIS --depart 2026-12-20 --nights 7 --adults 2 --children 1
 flinder explore --depart 2026-12-04~1 --nights 2-3 --max-price 300 --adults 2
 flinder track LIS --from JFK --depart 2026-12-20 --nights 10-14 --target 500
+flinder track BUR --depart 2027-04-22 --return 2027-04-29 --max-stops 1
 flinder list
 flinder history 1
 flinder prefs
@@ -86,6 +87,8 @@ flinder prefs set bedtime 22:30
 ```
 
 Searches, explore and tracked trips use your default party (`flinder prefs set adults 2`, starting at 1 adult) unless you pass `--adults`/`--children`; live prices are totals for the whole party, shown with the per-person figure, and every Google link opens for the same passengers. Cached Travelpayouts prices are per adult.
+
+`--max-stops 0|1|2` on `flinder search` or `flinder track` is a hard limit on stops per leg for that search or trip. Without it the `max_stops` preference applies, and when nothing fits that preference the search widens to more stops with a warning; an explicit limit never widens, so it can come back empty. `flinder list` shows each trip's limit (`prefs` when it follows the preference).
 
 `flinder search` prints the top trips, the best marked `BEST`, each with both legs and a `Book` link to Google's booking page for that trip (`--json` includes `booking_url`). From home, a round trip costs one Google request per date pair (the New York home asks for all three airports at once) plus up to `booking_candidates` return lookups. With Travelpayouts configured, wide date ranges are pruned to the 12 most promising pairs using cached round-trip prices or the sum of cached one-way prices for each leg.
 

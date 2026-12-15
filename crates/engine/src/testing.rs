@@ -29,11 +29,23 @@ pub struct FakeSource {
     cities: Mutex<HashMap<String, Vec<String>>>,
     matrix_rows: Mutex<Vec<DatePrice>>,
     matrix_log: Mutex<Vec<CalendarQuery>>,
+    ignores_stop_filter: bool,
 }
 
 impl FakeSource {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn ignoring_stop_filter(self) -> Self {
+        Self {
+            ignores_stop_filter: true,
+            ..self
+        }
+    }
+
+    fn stop_filter(&self, q: &SearchQuery) -> Option<u8> {
+        q.max_stops.filter(|_| !self.ignores_stop_filter)
     }
 
     pub fn with_itineraries(
@@ -182,7 +194,7 @@ impl FareSource for FakeSource {
     async fn search(&self, q: &SearchQuery) -> Result<SearchResult, SourceError> {
         self.search_log.lock().unwrap().push(q.clone());
         let key = (q.origin.clone(), q.destination.clone(), q.dates);
-        answer(self.searches.lock().unwrap().get(&key), q.max_stops)
+        answer(self.searches.lock().unwrap().get(&key), self.stop_filter(q))
     }
 
     async fn return_options(
@@ -196,7 +208,7 @@ impl FareSource for FakeSource {
             .push((q.clone(), outbound.to_vec()));
         let flights = flight_numbers(outbound);
         let key = return_key(&q.origin, &q.destination, q.dates, &flights);
-        answer(self.returns.lock().unwrap().get(&key), q.max_stops)
+        answer(self.returns.lock().unwrap().get(&key), self.stop_filter(q))
     }
 
     async fn calendar(&self, q: &CalendarQuery) -> Result<Vec<DatePrice>, SourceError> {

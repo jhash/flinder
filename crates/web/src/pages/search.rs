@@ -352,6 +352,7 @@ fn search_request(
     let destination = form.to.trim().to_ascii_uppercase();
     anyhow::ensure!(!destination.is_empty(), "a destination is required");
     Ok(flinder_engine::SearchRequest {
+        max_stops: None,
         times: trip_times(form)?,
         origins: optional(&form.from)
             .map(|code| vec![code.to_ascii_uppercase()])
@@ -501,6 +502,7 @@ fn new_trip(
         str::to_string,
     );
     Ok(flinder_store::NewTrip {
+        max_stops: None,
         times: trip_times(form)?,
         name,
         origin,

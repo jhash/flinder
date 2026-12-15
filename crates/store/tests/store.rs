@@ -40,6 +40,7 @@ fn new_trip() -> NewTrip {
         alert_below_typical: false,
         alert_drop_pct: Some(15),
         times: serde_json::from_str(r#"{"ret":{"depart":"12:00-"}}"#).unwrap(),
+        max_stops: Some(1),
     }
 }
 
@@ -118,6 +119,7 @@ async fn trip_round_trips_with_dates_json() {
     assert_eq!(trip.passengers, expected.passengers);
     assert_eq!(trip.times, expected.times);
     assert_ne!(trip.times, TripTimes::default());
+    assert_eq!(trip.max_stops, Some(1));
     assert_eq!(trip.target_price, Some(600));
     assert!(!trip.alert_below_typical);
     assert_eq!(trip.alert_drop_pct, Some(15));
@@ -212,10 +214,13 @@ async fn update_trip_replaces_the_config_and_optionally_resets_history() {
     assert_eq!(trip.name, "Renamed");
     assert_eq!(store.observations(id).await.unwrap().len(), 1);
 
+    assert_eq!(trip.max_stops, Some(1));
+
     let solo = NewTrip {
         passengers: Passengers::adults(1),
         times: TripTimes::default(),
         target_price: None,
+        max_stops: None,
         ..renamed
     };
     assert!(store.update_trip(id, &solo, true).await.unwrap());
@@ -223,6 +228,7 @@ async fn update_trip_replaces_the_config_and_optionally_resets_history() {
     assert_eq!(trip.passengers, Passengers::adults(1));
     assert_eq!(trip.times, TripTimes::default());
     assert_eq!(trip.target_price, None);
+    assert_eq!(trip.max_stops, None);
     assert!(store.observations(id).await.unwrap().is_empty());
     assert!(
         store

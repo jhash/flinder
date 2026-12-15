@@ -89,6 +89,7 @@ async fn search(args: SearchArgs) -> Result<()> {
         .passengers(args.party.adults, args.party.children)
         .await?;
     let request = SearchRequest {
+        max_stops: args.max_stops,
         times: Default::default(),
         origins: from.iter().map(|code| code.to_ascii_uppercase()).collect(),
         destination: to.to_ascii_uppercase(),
@@ -228,6 +229,7 @@ async fn track(args: TrackArgs) -> Result<()> {
     });
     let id = store
         .add_trip(NewTrip {
+            max_stops: args.max_stops,
             times: Default::default(),
             name: name.clone(),
             origin,
@@ -254,7 +256,9 @@ async fn list() -> Result<()> {
     println!(
         "{}",
         render::table(
-            &["id", "name", "route", "dates", "party", "target", "status"],
+            &[
+                "id", "name", "route", "dates", "party", "stops", "target", "status"
+            ],
             &rows
         )
     );
@@ -273,6 +277,8 @@ fn trip_row(trip: &Trip) -> Vec<String> {
         format!("{from}-{}", trip.destination),
         render::trip_dates_text(&trip.dates),
         trip.passengers.summary(),
+        trip.max_stops
+            .map_or_else(|| "prefs".to_string(), |max| format!("≤{max}")),
         trip.target_price.map_or(String::new(), render::money),
         if trip.active { "active" } else { "paused" }.to_string(),
     ]

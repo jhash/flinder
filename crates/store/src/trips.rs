@@ -18,6 +18,7 @@ pub struct Trip {
     pub alert_below_typical: bool,
     pub alert_drop_pct: Option<u8>,
     pub times: TripTimes,
+    pub max_stops: Option<u8>,
     pub active: bool,
     pub created_at: DateTime<Utc>,
 }
@@ -34,6 +35,7 @@ pub struct NewTrip {
     pub alert_below_typical: bool,
     pub alert_drop_pct: Option<u8>,
     pub times: TripTimes,
+    pub max_stops: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -59,6 +61,7 @@ struct TripRow {
     alert_below_typical: bool,
     alert_drop_pct: Option<i64>,
     times_json: Option<String>,
+    max_stops: Option<i64>,
     active: bool,
     created_at: String,
 }
@@ -87,6 +90,7 @@ impl TripRow {
                 .map(serde_json::from_str)
                 .transpose()?
                 .unwrap_or_default(),
+            max_stops: self.max_stops.map(u8::try_from).transpose()?,
             active: self.active,
             created_at: parse_time(&self.created_at)?,
         })
@@ -100,13 +104,13 @@ fn stored_times(times: &TripTimes) -> Result<Option<String>> {
     Ok(Some(serde_json::to_string(times)?))
 }
 
-const TRIP_COLUMNS: &str = "id, name, origin, destination, dates_json, cabin, adults, children, infants_in_seat, infants_on_lap, target_price, alert_below_typical, alert_drop_pct, times_json, active, created_at";
+const TRIP_COLUMNS: &str = "id, name, origin, destination, dates_json, cabin, adults, children, infants_in_seat, infants_on_lap, target_price, alert_below_typical, alert_drop_pct, times_json, max_stops, active, created_at";
 
 impl Store {
     pub async fn add_trip(&self, t: NewTrip) -> Result<i64> {
         let result = sqlx::query(
-            "INSERT INTO trips (name, origin, destination, dates_json, cabin, adults, children, infants_in_seat, infants_on_lap, target_price, alert_below_typical, alert_drop_pct, times_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO trips (name, origin, destination, dates_json, cabin, adults, children, infants_in_seat, infants_on_lap, target_price, alert_below_typical, alert_drop_pct, times_json, max_stops, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(t.name)
         .bind(t.origin)
@@ -121,6 +125,7 @@ impl Store {
         .bind(t.alert_below_typical)
         .bind(t.alert_drop_pct.map(i64::from))
         .bind(stored_times(&t.times)?)
+        .bind(t.max_stops.map(i64::from))
         .bind(now_text())
         .execute(&self.pool)
         .await?;
@@ -169,7 +174,7 @@ impl Store {
     pub async fn update_trip(&self, id: i64, t: &NewTrip, reset_history: bool) -> Result<bool> {
         let mut tx = self.pool.begin().await?;
         let result = sqlx::query(
-            "UPDATE trips SET name = ?, origin = ?, destination = ?, dates_json = ?, cabin = ?, adults = ?, children = ?, infants_in_seat = ?, infants_on_lap = ?, target_price = ?, alert_below_typical = ?, alert_drop_pct = ?, times_json = ?
+            "UPDATE trips SET name = ?, origin = ?, destination = ?, dates_json = ?, cabin = ?, adults = ?, children = ?, infants_in_seat = ?, infants_on_lap = ?, target_price = ?, alert_below_typical = ?, alert_drop_pct = ?, times_json = ?, max_stops = ?
              WHERE id = ?",
         )
         .bind(&t.name)
@@ -185,6 +190,7 @@ impl Store {
         .bind(t.alert_below_typical)
         .bind(t.alert_drop_pct.map(i64::from))
         .bind(stored_times(&t.times)?)
+        .bind(t.max_stops.map(i64::from))
         .bind(id)
         .execute(&mut *tx)
         .await?;
@@ -231,9 +237,45 @@ async fn delete_trip_history(tx: &mut sqlx::SqliteConnection, id: i64) -> Result
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use flinder_core::{Passengers, TripTimes};
+    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
     use crate::Store;
+
+    #[tokio::test]
+    async fn trips_from_before_the_stop_limit_column_use_the_global_preference() {
+        let options = SqliteConnectOptions::from_str("sqlite::memory:").unwrap();
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect_with(options)
+            .await
+            .unwrap();
+        let mut before = sqlx::migrate!("./migrations");
+        before.migrations = before
+            .migrations
+            .iter()
+            .filter(|m| m.version < 4)
+            .cloned()
+            .collect::<Vec<_>>()
+            .into();
+        before.run(&pool).await.unwrap();
+        sqlx::query(
+            "INSERT INTO trips (name, origin, destination, dates_json, cabin, adults, created_at)
+             VALUES ('Old', 'JFK', 'BUR', ?, 'economy', 1, '2026-01-01T00:00:00Z')",
+        )
+        .bind(r#"{"depart":{"kind":"exact","date":"2030-03-10"},"ret":null}"#)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = Store::migrated(pool).await.unwrap();
+        let trips = store.list_trips(false).await.unwrap();
+        assert_eq!(trips.len(), 1);
+        assert_eq!(trips[0].max_stops, None);
+    }
 
     #[tokio::test]
     async fn trips_saved_before_the_passenger_columns_load_with_no_children_or_infants() {
@@ -249,5 +291,6 @@ mod tests {
         let trips = store.list_trips(false).await.unwrap();
         assert_eq!(trips[0].passengers, Passengers::adults(2));
         assert_eq!(trips[0].times, TripTimes::default());
+        assert_eq!(trips[0].max_stops, None);
     }
 }
