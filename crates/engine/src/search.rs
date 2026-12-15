@@ -6,7 +6,7 @@ use flinder_core::dates::pair_text;
 use flinder_core::{
     AirportTier, Cabin, CalendarQuery, DatePair, DatePrice, Itinerary, LegTimes, Passengers,
     Preferences, PriceInsight, Ranked, RankedTrip, SearchQuery, SourceError, TripDates, TripOption,
-    TripTimes, apply_hard_window, apply_return_window, rank, rank_trips,
+    TripTimes, apply_hard_window, apply_return_window, check_stop_limit, rank, rank_trips,
 };
 use flinder_sources::google::tfs::{booking_url, return_options_url, search_url_within};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,8 @@ pub struct SearchRequest {
     pub passengers: Passengers,
     #[serde(default)]
     pub times: TripTimes,
+    #[serde(default)]
+    pub max_stops: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -251,8 +253,9 @@ impl Engine {
         mut on_progress: impl FnMut(SearchProgress<'_>) + Send,
     ) -> anyhow::Result<SearchOutcome> {
         let resolved = self.resolve(req).await?;
-        let strict = resolved.prefs.for_party(&req.passengers);
-        let any_stops = without_stop_limit(&strict);
+        let mut strict = resolved.prefs.for_party(&req.passengers);
+        strict.max_stops = req.max_stops.or(strict.max_stops);
+        let any_stops = without_stop_limit(&strict).filter(|_| req.max_stops.is_none());
         let mut stops_relaxed = false;
         let trip = SearchShape {
             cabin: req.cabin,
@@ -308,6 +311,9 @@ impl Engine {
             .filter(|_| stops_relaxed || chosen.stops_relaxed)
         {
             outcome.warnings.push(stops_warning(max));
+        }
+        if let Some(max) = req.max_stops.filter(|_| nothing_within_limit(&outcome)) {
+            outcome.warnings.push(within_limit_warning(max));
         }
         Ok(outcome)
     }
@@ -411,6 +417,7 @@ impl Engine {
 
     pub(crate) async fn resolve(&self, req: &SearchRequest) -> anyhow::Result<Resolved> {
         req.passengers.validated()?;
+        req.max_stops.map(check_stop_limit).transpose()?;
         let prefs = self.store.load_prefs().await?;
         let from_home = req.origins.is_empty();
         let origins = if from_home {
@@ -759,6 +766,30 @@ fn stops_warning(max: u8) -> String {
         1 => "No flights with at most 1 stop found, so these include more stops".into(),
         n => format!("No flights with at most {n} stops found, so these include more stops"),
     }
+}
+
+fn within_limit_warning(max: u8) -> String {
+    match max {
+        0 => "No nonstop trips found; this search is limited to nonstop flights".into(),
+        1 => "No trips with at most 1 stop each way found; this search is limited to 1 stop".into(),
+        n => format!(
+            "No trips with at most {n} stops each way found; this search is limited to {n} stops"
+        ),
+    }
+}
+
+fn nothing_within_limit(outcome: &SearchOutcome) -> bool {
+    let only_empty = |p: &PairResult| {
+        p.error
+            .as_deref()
+            .is_none_or(|e| e == EMPTY_MESSAGE || e == NOTHING_IN_WINDOW)
+    };
+    outcome
+        .trip_errors
+        .iter()
+        .all(|e| e.ends_with(EMPTY_MESSAGE))
+        && outcome.pairs.iter().all(only_empty)
+        && !outcome.trips.iter().any(|t| t.trip.is_complete())
 }
 
 fn query_for(

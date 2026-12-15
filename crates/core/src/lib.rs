@@ -22,8 +22,8 @@ pub use multi::{
 pub use prefs::{Alliance, Preferences, RedEyePolicy};
 pub use rank::{CostBreakdown, Ranked, is_red_eye, rank};
 pub use source::{
-    CalendarQuery, DatePrice, FareSource, PriceInsight, PriceLevel, SearchQuery, SearchResult,
-    SourceError,
+    CalendarQuery, DatePrice, FareSource, MOST_STOPS_FILTER, PriceInsight, PriceLevel, SearchQuery,
+    SearchResult, SourceError, check_stop_limit,
 };
 pub use times::{LegTimes, TimeWindow, TripTimes, apply_hard_window, apply_return_window};
 pub use trip::{RankedTrip, TripOption, rank_trips};

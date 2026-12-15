@@ -109,6 +109,7 @@ mod tests {
             target_price: target,
             alert_below_typical: below_typical,
             alert_drop_pct: drop,
+            max_stops: None,
             active: true,
             created_at: Utc::now(),
         }

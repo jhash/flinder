@@ -7,6 +7,7 @@ use crate::rank::Ranked;
 use crate::trip::RankedTrip;
 
 const CLOSEST_KEPT: usize = 3;
+const MINUTES_PER_DAY: i64 = 24 * 60;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -87,21 +88,31 @@ impl TimeWindow {
         0
     }
 
-    fn miss(&self, verb: &str, at: NaiveTime) -> Option<Miss> {
-        let minutes = self.minutes_outside(at);
+    fn minutes_outside_days_later(&self, at: NaiveTime, days_later: i64) -> i64 {
+        if days_later <= 0 {
+            return self.minutes_outside(at);
+        }
+        self.before.map_or(0, |before| {
+            days_later * MINUTES_PER_DAY + (at - before).num_minutes()
+        })
+    }
+
+    fn miss(&self, verb: &str, at: NaiveTime, days_later: i64) -> Option<Miss> {
+        let minutes = self.minutes_outside_days_later(at, days_later);
         if minutes == 0 {
             return None;
         }
         let (side, bound) = match (self.after, self.before) {
-            (Some(after), _) if at < after => ("before", after),
+            (Some(after), _) if days_later <= 0 && at < after => ("before", after),
             (_, Some(before)) => ("after", before),
             _ => return None,
         };
         Some(Miss {
             minutes,
             text: format!(
-                "{verb} {}, {} {side} {}",
+                "{verb} {}{}, {} {side} {}",
                 clock(at),
+                day_offset_text(days_later),
                 span_text(minutes),
                 clock(bound)
             ),
@@ -135,9 +146,10 @@ impl LegTimes {
         let (Some(first), Some(last)) = (it.segments.first(), it.segments.last()) else {
             return Vec::new();
         };
+        let days_later = (last.arrive.date() - first.depart.date()).num_days();
         [
-            self.depart.miss("departs", first.depart.time()),
-            self.arrive.miss("arrives", last.arrive.time()),
+            self.depart.miss("departs", first.depart.time(), 0),
+            self.arrive.miss("arrives", last.arrive.time(), days_later),
         ]
         .into_iter()
         .flatten()
@@ -231,6 +243,14 @@ fn parse_bound(text: &str) -> Result<Option<NaiveTime>> {
 
 fn clock(at: NaiveTime) -> String {
     at.format("%H:%M").to_string()
+}
+
+fn day_offset_text(days_later: i64) -> String {
+    match days_later {
+        ..=0 => String::new(),
+        1 => " next day".into(),
+        n => format!(" {n} days later"),
+    }
 }
 
 fn clock_or_blank(at: Option<NaiveTime>) -> String {
@@ -389,6 +409,56 @@ mod tests {
             LegTimes::default().distance(&flight("01:00", "23:59", 1)),
             0
         );
+    }
+
+    fn red_eye(depart: &str, arrive: &str) -> Itinerary {
+        let at = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M").unwrap();
+        let mut it = flight("20:36", "23:00", 300);
+        it.segments[0].depart = at(depart);
+        it.segments[0].arrive = at(arrive);
+        it
+    }
+
+    #[test]
+    fn a_next_day_arrival_misses_a_same_day_arrival_bound() {
+        let by_nine = LegTimes {
+            arrive: TimeWindow::parse("-21:00").unwrap(),
+            ..LegTimes::default()
+        };
+        let overnight = red_eye("2027-04-29T20:36", "2027-04-30T05:00");
+        assert_eq!(by_nine.distance(&overnight), 8 * 60);
+        assert_eq!(
+            by_nine.outside_note(&overnight),
+            "Outside your times: arrives 05:00 next day, 8h after 21:00"
+        );
+        let same_day = red_eye("2027-04-29T06:00", "2027-04-29T14:00");
+        assert_eq!(by_nine.distance(&same_day), 0);
+    }
+
+    #[test]
+    fn a_next_day_arrival_satisfies_an_arrive_after_bound() {
+        let after_noon = LegTimes {
+            arrive: TimeWindow::parse("12:00-").unwrap(),
+            ..LegTimes::default()
+        };
+        let overnight = red_eye("2027-04-29T20:36", "2027-04-30T05:00");
+        assert_eq!(after_noon.distance(&overnight), 0);
+    }
+
+    #[test]
+    fn hard_window_drops_red_eyes_landing_the_next_day() {
+        let by_nine = LegTimes {
+            arrive: TimeWindow::parse("-21:00").unwrap(),
+            ..LegTimes::default()
+        };
+        let mut late = ranked("06:00", 100);
+        late.itinerary = red_eye("2027-04-29T20:36", "2027-04-30T05:00");
+        let mut early = ranked("06:00", 300);
+        early.itinerary = red_eye("2027-04-29T08:00", "2027-04-29T16:30");
+        let (kept, fell_back) = apply_hard_window(vec![late, early], &by_nine);
+        assert!(!fell_back);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].cost.effective, 300);
     }
 
     #[test]

@@ -34,10 +34,11 @@ Flinder searches Google Flights for the user's home airports, ranks trips by the
 ## Tracked trips
 
 1. Always call `list_trips` before `track_trip`. If a trip with the same route and overlapping dates exists, edit it with `update_trip` instead of tracking a duplicate.
-2. `update_trip` changes only the fields passed. `return` and `nights` replace each other, `one_way: true` drops both, `target_price: null` removes the target. Changing the route, dates, party, cabin or times deletes the trip's old observations (`history_reset: true`); say so. Renames and target changes keep history.
+2. `update_trip` changes only the fields passed. `return` and `nights` replace each other, `one_way: true` drops both, `target_price: null` removes the target. `max_stops` (0-2) sets the trip's own stop limit per leg and `max_stops: null` clears it back to the user's preference. Changing the route, dates, party, cabin, times or max_stops deletes the trip's old observations (`history_reset: true`); say so. Renames and target changes keep history.
 3. "Stop watching" means `set_trip_active` with `active: false`; it keeps history and can be resumed. Use `delete_trip` only when the user says remove or delete, since it cannot be undone. Both take `trip_ids` for several trips in one call and report a status per id.
 4. `get_trip` shows exactly what a trip watches; use it to confirm before changing one.
 5. `target_price` is the alert threshold for the whole party's total.
+6. Stops: `max_stops` on `search_flights`, `track_trip` or `update_trip` is a hard limit per leg (0 nonstop, 1, or 2) that is never widened; if nothing fits, results are empty with a warning. Without it the user's `max_stops` preference applies, and when nothing fits that the search shows flights with more stops and warns. Use a trip limit when the user says something like "no more than one stop on this trip".
 
 ## Multi-city
 

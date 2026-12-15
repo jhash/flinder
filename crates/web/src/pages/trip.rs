@@ -27,6 +27,7 @@ pub struct TripDetail {
     pub observations: usize,
     pub latest_best: Option<i64>,
     pub party: String,
+    pub stop_limit: String,
     pub price_label: String,
     pub per_person: Option<i64>,
     pub level: Option<Level>,
@@ -159,7 +160,9 @@ async fn detail(engine: &flinder_engine::Engine, id: i64) -> anyhow::Result<Opti
     } else {
         &trip.origin
     };
+    let global_stops = engine.store.load_prefs().await?.max_stops;
     Ok(Some(TripDetail {
+        stop_limit: stop_limit_text(trip.max_stops, global_stops),
         id: trip.id,
         route: format!("{from} → {}", trip.destination),
         dates: trip_dates_text(&trip.dates),
@@ -212,13 +215,27 @@ async fn google_link(
         dates,
         cabin: trip.cabin,
         passengers: trip.passengers,
-        max_stops: prefs.max_stops,
+        max_stops: trip.max_stops.or(prefs.max_stops),
         currency: prefs.currency,
     };
     Ok(flinder_sources::google::tfs::search_url_within(
         &query,
         &trip.times,
     ))
+}
+
+#[cfg(feature = "ssr")]
+fn stop_limit_text(trip: Option<u8>, global: Option<u8>) -> String {
+    let most = |max: u8| match max {
+        0 => "Nonstop only".to_string(),
+        1 => "At most 1 stop each way".to_string(),
+        n => format!("At most {n} stops each way"),
+    };
+    match (trip, global) {
+        (Some(max), _) => most(max),
+        (None, Some(max)) => format!("{} (preference)", most(max)),
+        (None, None) => "Any number of stops (preference)".to_string(),
+    }
 }
 
 #[component]
@@ -260,7 +277,7 @@ fn TripView(trip: TripDetail) -> impl IntoView {
     let header = view! {
         <header class="trip-header">
             <h1>{trip.name.clone()}</h1>
-            <p class="muted">{trip.route.clone()} " · " {trip.dates.clone()} " · " {trip.party.clone()}</p>
+            <p class="muted">{trip.route.clone()} " · " {trip.dates.clone()} " · " {trip.party.clone()} " · " {trip.stop_limit.clone()}</p>
             <div class="trip-price">
                 <span class="price hero">{trip.latest_best.map_or_else(|| "No price yet".to_string(), money)}</span>
                 {trip.latest_best.and(super::price_detail(&trip.price_label, trip.per_person)).map(|text| view! { <span class="muted small-print">{text}</span> })}

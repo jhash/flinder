@@ -7,7 +7,7 @@ use flinder_core::dates::{date_spec_text, parse_date_spec, parse_trip_dates};
 use flinder_core::multi::{MAX_LEGS, attach_stays, parse_place, parse_stay};
 use flinder_core::{
     Cabin, LegSpec, LegTimes, MultiCityQuery, Passengers, Preferences, RankedMultiCity, RankedTrip,
-    ReturnSpec, TimeWindow, TripDates, TripTimes,
+    ReturnSpec, TimeWindow, TripDates, TripTimes, check_stop_limit,
 };
 use flinder_engine::{
     DEFAULT_MULTI_CITY_REQUESTS, Engine, ExploreRequest, HistoryInsights, LatestBest,
@@ -70,6 +70,8 @@ pub struct SearchArgs {
     pub min_nights: Option<u16>,
     /// Hard time windows, for example {"outbound": {"depart": "12:00-"}, "ret": {"arrive": "-22:00"}}. Each window is HH:MM-HH:MM with either side optional; flights outside are dropped unless none fit.
     pub times: Option<TimesArg>,
+    /// Most stops on each leg, 0-2 (0 is nonstop only). A hard limit: flights with more stops on either leg are never returned, and if none fit the results are empty with a warning. Omit to use the max_stops preference, which widens to more stops when nothing fits.
+    pub max_stops: Option<u8>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -118,6 +120,8 @@ pub struct TrackArgs {
     pub times: Option<TimesArg>,
     /// Cabin class, default economy.
     pub cabin: Option<CabinArg>,
+    /// Most stops on each leg for this trip, 0-2 (0 is nonstop only), as a hard limit on every check. Omit to follow the max_stops preference, which widens to more stops when nothing fits.
+    pub max_stops: Option<u8>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -152,6 +156,10 @@ pub struct UpdateTripArgs {
     pub target_price: Option<Option<i64>>,
     /// New hard time windows, replacing the old ones entirely; {} removes them.
     pub times: Option<TimesArg>,
+    /// New stop limit for this trip: most stops on each leg, 0-2, as a hard limit. null removes it so the trip follows the max_stops preference again; omit to keep the current limit.
+    #[serde(default, deserialize_with = "present")]
+    #[schemars(with = "Option<u8>")]
+    pub max_stops: Option<Option<u8>>,
 }
 
 fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
@@ -308,7 +316,7 @@ impl FlinderServer {
     }
 
     #[tool(
-        description = "Search flights and return the best complete trips (outbound and return together), ranked by effective cost (price plus the value of time, stops, airline, red-eye and late-arrival preferences). Pass adults and children for the travelling party; omitted counts use the user's saved defaults. Prices are totals for the whole party (see prices and per_person), and the booking links open Google with the same party. The first result has best: true. Each result carries both legs, the round-trip price, the cost breakdown and a booking_url that opens Google's booking page for exactly that trip; always give the user the booking_url of each trip you recommend so they can book it in one click. When complete is false the return could not be chosen and the link opens Google with that outbound selected. google_url lists all flights on the route, with any times set as Google's Times filter (rounded out to whole hours). Optional min_nights skips shorter trips, and times sets hard windows: flights outside are dropped, and if none fit the closest are kept with an \"Outside your times\" note and a warning.",
+        description = "Search flights and return the best complete trips (outbound and return together), ranked by effective cost (price plus the value of time, stops, airline, red-eye and late-arrival preferences). Pass adults and children for the travelling party; omitted counts use the user's saved defaults. Prices are totals for the whole party (see prices and per_person), and the booking links open Google with the same party. The first result has best: true. Each result carries both legs, the round-trip price, the cost breakdown and a booking_url that opens Google's booking page for exactly that trip; always give the user the booking_url of each trip you recommend so they can book it in one click. When complete is false the return could not be chosen and the link opens Google with that outbound selected. google_url lists all flights on the route, with any times set as Google's Times filter (rounded out to whole hours). Optional min_nights skips shorter trips, and times sets hard windows: flights outside are dropped, and if none fit the closest are kept with an \"Outside your times\" note and a warning. max_stops (0-2) is a hard per-leg stop limit for this search: nothing with more stops on either leg comes back, and if nothing fits the results are empty with a warning; without it the user's max_stops preference applies and widens to more stops (with a warning) when nothing fits.",
         annotations(read_only_hint = true)
     )]
     async fn search_flights(&self, Parameters(args): Parameters<SearchArgs>) -> ToolText {
@@ -336,7 +344,7 @@ impl FlinderServer {
     }
 
     #[tool(
-        description = "Compare flexible dates for the travelling party (adults and children default to the user's saved defaults; prices are party totals): for every departure and return combination in the given specs, return the cheapest price, the top-ranked option and a booking_url for that pair, with the pair holding the overall best trip first (best: true) and the rest sorted by effective cost. Use this to find the cheapest days to fly, and give the user the booking_url of any pair you recommend. cheapest_days lists the cached Travelpayouts one-way price per adult per departure day across the requested months (date, price, stops, in_window, origin, destination); those prices can be days old and run below live fares, so treat them as a guide to which days are cheap, not as quotes. min_nights and times work as in search_flights.",
+        description = "Compare flexible dates for the travelling party (adults and children default to the user's saved defaults; prices are party totals): for every departure and return combination in the given specs, return the cheapest price, the top-ranked option and a booking_url for that pair, with the pair holding the overall best trip first (best: true) and the rest sorted by effective cost. Use this to find the cheapest days to fly, and give the user the booking_url of any pair you recommend. cheapest_days lists the cached Travelpayouts one-way price per adult per departure day across the requested months (date, price, stops, in_window, origin, destination); those prices can be days old and run below live fares, so treat them as a guide to which days are cheap, not as quotes. min_nights, times and max_stops work as in search_flights.",
         annotations(read_only_hint = true)
     )]
     async fn flexible_dates(&self, Parameters(args): Parameters<SearchArgs>) -> ToolText {
@@ -442,7 +450,7 @@ impl FlinderServer {
     }
 
     #[tool(
-        description = "Start tracking a NEW trip so its price is checked on a schedule and the user is alerted to drops. Check list_trips first: to change an existing trip's dates, route, party (for example \"make this 1 person\"), cabin, times or target, use update_trip instead, and to stop watching one use set_trip_active or delete_trip, so duplicate trips don't pile up. The party (adults, children) defaults to the user's saved defaults and is used for every check and link; target_price compares against the party total. Optional min_nights and times (as in search_flights) apply to every check. Returns the full created trip record, including its id."
+        description = "Start tracking a NEW trip so its price is checked on a schedule and the user is alerted to drops. Check list_trips first: to change an existing trip's dates, route, party (for example \"make this 1 person\"), cabin, times or target, use update_trip instead, and to stop watching one use set_trip_active or delete_trip, so duplicate trips don't pile up. The party (adults, children) defaults to the user's saved defaults and is used for every check and link; target_price compares against the party total. Optional min_nights and times (as in search_flights) apply to every check. Optional max_stops (0-2) is this trip's own hard stop limit per leg, used by every check instead of the user's max_stops preference and never widened; omit it to follow the preference. Returns the full created trip record, including its id (max_stops is null when the trip follows the preference)."
     )]
     async fn track_trip(&self, Parameters(args): Parameters<TrackArgs>) -> ToolText {
         into_tool_text(async {
@@ -453,6 +461,7 @@ impl FlinderServer {
                 args.min_nights,
             )?;
             let times = trip_times(args.times.as_ref())?;
+            let max_stops = args.max_stops.map(check_stop_limit).transpose()?;
             let passengers = self.engine.passengers(args.adults, args.children).await?;
             let origin = args.from.as_deref().map(origin_code).unwrap_or_default();
             let destination = args.to.trim().to_ascii_uppercase();
@@ -463,6 +472,7 @@ impl FlinderServer {
                 .engine
                 .store
                 .add_trip(NewTrip {
+                    max_stops,
                     name,
                     origin,
                     destination,
@@ -482,7 +492,7 @@ impl FlinderServer {
     }
 
     #[tool(
-        description = "Read one tracked trip's full configuration (name, route, dates, min_nights, times, party, cabin, target_price, alert settings, active) plus the best price from its latest check. Use it to confirm what a trip watches before changing it. Unknown ids are an error.",
+        description = "Read one tracked trip's full configuration (name, route, dates, min_nights, times, max_stops (null means it follows the max_stops preference), party, cabin, target_price, alert settings, active) plus the best price from its latest check. Use it to confirm what a trip watches before changing it. Unknown ids are an error.",
         annotations(read_only_hint = true)
     )]
     async fn get_trip(&self, Parameters(args): Parameters<TripArgs>) -> ToolText {
@@ -494,7 +504,7 @@ impl FlinderServer {
     }
 
     #[tool(
-        description = "Edit an existing tracked trip in place. Use this, not track_trip, when the user wants to change the dates (\"move it to the 3rd\", \"make it 10 nights\"), the route, the party (\"make this 1 person\"), cabin, times, target price or name of a trip they already track. Only the fields passed change; everything else is kept. return and nights replace each other, and one_way: true drops both. When the route, dates, party, cabin or times change, the trip's old observations and sent-alert records are deleted (history_reset: true) because those prices are no longer comparable; renaming or changing target_price keeps them. Returns the updated trip, the fields that changed and history_reset. Unknown ids are an error."
+        description = "Edit an existing tracked trip in place. Use this, not track_trip, when the user wants to change the dates (\"move it to the 3rd\", \"make it 10 nights\"), the route, the party (\"make this 1 person\"), cabin, times, stop limit, target price or name of a trip they already track. Only the fields passed change; everything else is kept. return and nights replace each other, and one_way: true drops both. max_stops: 0-2 sets the trip's own hard stop limit per leg, max_stops: null removes it so the trip follows the user's max_stops preference again, and omitting max_stops keeps it. When the route, dates, party, cabin, times or max_stops change, the trip's old observations and sent-alert records are deleted (history_reset: true) because those prices are no longer comparable; renaming or changing target_price keeps them. Returns the updated trip, the fields that changed and history_reset. Unknown ids are an error."
     )]
     async fn update_trip(&self, Parameters(args): Parameters<UpdateTripArgs>) -> ToolText {
         into_tool_text(async {
@@ -667,6 +677,7 @@ impl FlinderServer {
     ) -> anyhow::Result<(Passengers, SearchRequest)> {
         let passengers = self.engine.passengers(args.adults, args.children).await?;
         let request = SearchRequest {
+            max_stops: args.max_stops,
             origins: args
                 .from
                 .iter()
@@ -712,7 +723,7 @@ impl FlinderServer {
 #[tool_handler(
     router = self.tool_router,
     name = "flinder",
-    instructions = "Flight search and price tracking for the user's home airports. Dates use YYYY-MM-DD, ranges a..b (at most 366 days), or date~N for ±N days (N at most 30), between yesterday and two years out; nights are 1-60. Times are HH:MM-HH:MM windows with either side optional. Prices are USD whole dollars, totals for the whole travelling party (adults and children default to the saved preferences). Rankings use the user's saved preferences; explain the cost breakdown when recommending, and give the user each recommended trip's booking_url so they can book it directly. For a trip with stops in several cities (open jaw, a family stop on the way, then somewhere else), use multi_city. Tracked trips can be read, edited, paused and deleted: check list_trips before track_trip, change an existing trip's dates, route or party with update_trip, pause or resume with set_trip_active, and remove with delete_trip (both take several ids at once), instead of tracking a duplicate."
+    instructions = "Flight search and price tracking for the user's home airports. Dates use YYYY-MM-DD, ranges a..b (at most 366 days), or date~N for ±N days (N at most 30), between yesterday and two years out; nights are 1-60. Times are HH:MM-HH:MM windows with either side optional. Prices are USD whole dollars, totals for the whole travelling party (adults and children default to the saved preferences). Rankings use the user's saved preferences; a max_stops given to search_flights, track_trip or update_trip is a hard per-leg stop limit that overrides the preference and never widens, while the preference's limit widens to more stops with a warning when nothing fits. Explain the cost breakdown when recommending, and give the user each recommended trip's booking_url so they can book it directly. For a trip with stops in several cities (open jaw, a family stop on the way, then somewhere else), use multi_city. Tracked trips can be read, edited, paused and deleted: check list_trips before track_trip, change an existing trip's dates, route, party or stop limit with update_trip, pause or resume with set_trip_active, and remove with delete_trip (both take several ids at once), instead of tracking a duplicate."
 )]
 impl ServerHandler for FlinderServer {}
 
@@ -876,6 +887,7 @@ fn trip_json(trip: &Trip, latest: Option<LatestBest>) -> Value {
         "alert_below_typical": trip.alert_below_typical,
         "alert_drop_pct": trip.alert_drop_pct,
         "times": trip.times,
+        "max_stops": trip.max_stops,
         "active": trip.active,
         "created_at": trip.created_at,
         "latest_best": latest,
@@ -906,6 +918,7 @@ impl UpdateTripArgs {
             || self.cabin.is_some()
             || self.target_price.is_some()
             || self.times.is_some()
+            || self.max_stops.is_some()
     }
 
     fn changes_dates(&self) -> bool {
@@ -942,6 +955,11 @@ fn updated_trip(trip: &Trip, args: &UpdateTripArgs) -> anyhow::Result<NewTrip> {
         None => trip.destination.clone(),
     };
     Ok(NewTrip {
+        max_stops: args
+            .max_stops
+            .unwrap_or(trip.max_stops)
+            .map(check_stop_limit)
+            .transpose()?,
         name: args.name.clone().unwrap_or_else(|| trip.name.clone()),
         origin,
         destination,
@@ -1004,6 +1022,7 @@ fn changed_fields(before: &Trip, after: &NewTrip) -> Vec<&'static str> {
         ("passengers", before.passengers != after.passengers),
         ("cabin", before.cabin != after.cabin),
         ("times", before.times != after.times),
+        ("max_stops", before.max_stops != after.max_stops),
         ("target_price", before.target_price != after.target_price),
     ]
     .into_iter()
@@ -1018,6 +1037,7 @@ fn history_breaks(before: &Trip, after: &NewTrip) -> bool {
         || before.passengers != after.passengers
         || before.cabin != after.cabin
         || before.times != after.times
+        || before.max_stops != after.max_stops
 }
 
 fn not_found(id: i64) -> Value {

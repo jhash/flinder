@@ -16,6 +16,16 @@ pub struct SearchQuery {
     pub currency: String,
 }
 
+pub const MOST_STOPS_FILTER: u8 = 2;
+
+pub fn check_stop_limit(max_stops: u8) -> anyhow::Result<u8> {
+    anyhow::ensure!(
+        max_stops <= MOST_STOPS_FILTER,
+        "max_stops must be 0, 1 or 2 (Google's stops filter), got {max_stops}"
+    );
+    Ok(max_stops)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PriceLevel {
