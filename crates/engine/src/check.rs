@@ -308,7 +308,7 @@ impl Engine {
         if fresh.is_empty() {
             return 0;
         }
-        let note = trip_notification(trip, &fresh, &self.config.public_url());
+        let note = trip_notification(trip, &fresh, &self.config.local_url());
         let Err(e) = notifier.notify(&note) else {
             return fresh.len();
         };

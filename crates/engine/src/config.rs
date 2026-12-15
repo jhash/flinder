@@ -79,11 +79,8 @@ impl Config {
         Self::home_dir().join(DB_FILE)
     }
 
-    pub fn public_url(&self) -> String {
-        match &self.web_url {
-            Some(url) => url.trim_end_matches('/').to_string(),
-            None => format!("http://127.0.0.1:{}", self.port),
-        }
+    pub fn local_url(&self) -> String {
+        format!("http://localhost:{}", self.port)
     }
 
     pub fn path() -> PathBuf {
@@ -199,19 +196,19 @@ mod tests {
     }
 
     #[test]
-    fn public_url_follows_the_port_unless_web_url_is_set() {
+    fn local_url_follows_the_port_and_ignores_web_url() {
         let local = Config {
             port: 4000,
             ..Config::default()
         };
-        assert_eq!(Config::default().public_url(), "http://127.0.0.1:3210");
-        assert_eq!(local.public_url(), "http://127.0.0.1:4000");
+        assert_eq!(Config::default().local_url(), "http://localhost:3210");
+        assert_eq!(local.local_url(), "http://localhost:4000");
         let path = temp_file(
             "web-url",
             "web_url = \"https://flinder.example.ts.net:8447/\"\n",
         );
         let config = Config::load_from(&path).unwrap();
-        assert_eq!(config.public_url(), "https://flinder.example.ts.net:8447");
+        assert_eq!(config.local_url(), "http://localhost:3210");
     }
 
     #[test]

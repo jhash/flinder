@@ -5,8 +5,9 @@ use chrono::Local;
 use flinder_analytics::{Band, BandSource};
 use flinder_core::{Cabin, Passengers, PriceLevel};
 use flinder_engine::{
-    CacheMatch, CheckMode, CheckReport, Config, Engine, ExploreHit, ExploreRequest,
-    HistoryInsights, MacNotifier, SearchOutcome, SearchRequest, observed_price, price_level,
+    CacheMatch, CheckMode, CheckReport, Config, Delivery, Engine, ExploreHit, ExploreRequest,
+    FALLBACK_FIX, HistoryInsights, MacNotifier, Notification, SearchOutcome, SearchRequest,
+    observed_price, price_level,
 };
 use flinder_store::{NewTrip, Observation, Store, Trip};
 use serde_json::json;
@@ -30,6 +31,7 @@ pub async fn run(command: Command) -> Result<()> {
         Command::History(args) => history(args).await,
         Command::Untrack(args) => untrack(args).await,
         Command::Check(args) => check(args).await,
+        Command::NotifyTest => notify_test(),
         Command::Prefs { action } => prefs(action.unwrap_or(PrefsAction::Show)).await,
         Command::Serve { port } => serve(port).await,
         Command::Mcp => flinder_mcp::serve_stdio(Arc::new(engine().await?)).await,
@@ -430,6 +432,40 @@ async fn check(args: CheckArgs) -> Result<()> {
     Ok(())
 }
 
+fn notify_test() -> Result<()> {
+    let config = Config::load()?;
+    let notifier = MacNotifier::installed();
+    let note = test_notification(&config);
+    let delivery = notifier.send(&note)?;
+    println!("{}", delivery_text(&delivery, notifier.helper(), &note));
+    match delivery {
+        Delivery::App => Ok(()),
+        Delivery::Fallback { .. } => {
+            anyhow::bail!("Flinder.app did not deliver the test notification")
+        }
+    }
+}
+
+fn test_notification(config: &Config) -> Notification {
+    Notification {
+        title: "Test notification".into(),
+        body: "Flinder notifications work. Click to open your trips.".into(),
+        group: "test".into(),
+        url: Some(format!("{}/", config.local_url())),
+    }
+}
+
+fn delivery_text(delivery: &Delivery, helper: &std::path::Path, note: &Notification) -> String {
+    let helper = helper.display();
+    let url = note.url.as_deref().unwrap_or("nothing");
+    match delivery {
+        Delivery::App => format!("delivered by: Flinder.app\nhelper: {helper}\nclick opens: {url}"),
+        Delivery::Fallback { helper_error } => format!(
+            "delivered by: osascript fallback (shows as Script Editor, clicks do nothing)\nhelper: {helper}\nhelper error: {helper_error}\nfix: {FALLBACK_FIX}"
+        ),
+    }
+}
+
 fn report_text(report: &CheckReport) -> String {
     match &report.skipped {
         Some(reason) => format!("Skipped: {reason}"),
@@ -482,6 +518,36 @@ mod tests {
     use flinder_engine::testing::{flight, pair};
 
     use super::*;
+
+    #[test]
+    fn test_notification_opens_the_local_trips_page() {
+        let config = Config {
+            port: 4000,
+            web_url: Some("https://flinder.example.ts.net:8447".into()),
+            ..Config::default()
+        };
+        let note = test_notification(&config);
+        assert_eq!(note.url.as_deref(), Some("http://localhost:4000/"));
+    }
+
+    #[test]
+    fn delivery_text_names_the_path_and_the_fix() {
+        let note = test_notification(&Config::default());
+        let helper = std::path::Path::new(
+            "/Users/me/Applications/Flinder.app/Contents/MacOS/flinder-notify",
+        );
+        assert_eq!(
+            delivery_text(&Delivery::App, helper, &note),
+            "delivered by: Flinder.app\nhelper: /Users/me/Applications/Flinder.app/Contents/MacOS/flinder-notify\nclick opens: http://localhost:3210/"
+        );
+        let fallback = Delivery::Fallback {
+            helper_error: "notifications are off".into(),
+        };
+        let text = delivery_text(&fallback, helper, &note);
+        assert!(text.starts_with("delivered by: osascript fallback"));
+        assert!(text.contains("\nhelper error: notifications are off\n"));
+        assert!(text.ends_with(&format!("fix: {FALLBACK_FIX}")));
+    }
 
     #[test]
     fn mcp_tokens_are_long_url_safe_and_fresh() {

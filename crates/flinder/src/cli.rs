@@ -23,6 +23,10 @@ pub enum Command {
     History(HistoryArgs),
     Untrack(IdArgs),
     Check(CheckArgs),
+    #[command(
+        about = "Send a test notification and report whether Flinder.app or the osascript fallback delivered it"
+    )]
+    NotifyTest,
     Prefs {
         #[command(subcommand)]
         action: Option<PrefsAction>,
