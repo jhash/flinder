@@ -27,7 +27,7 @@ pub use config::Config;
 pub use explore::{CacheMatch, ExploreHit, ExploreRequest};
 pub use insights::{HistoryInsights, observed_price, price_level};
 pub use multi::{DEFAULT_MULTI_CITY_REQUESTS, LegResult, MultiCityOutcome, MultiCityPlan};
-pub use notify::{MacNotifier, Notification, Notifier, RecordingNotifier};
+pub use notify::{Delivery, FALLBACK_FIX, MacNotifier, Notification, Notifier, RecordingNotifier};
 pub use search::{
     PairPlan, PairResult, SearchOutcome, SearchProgress, SearchRequest, best_google_url, best_pair,
 };

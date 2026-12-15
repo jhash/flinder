@@ -35,7 +35,17 @@ Price alert notifications come from a small `Flinder.app` helper, which groups t
 scripts/notifier
 ```
 
-It builds the helper with the Xcode command line tools, installs it to `~/Applications/Flinder.app` and asks macOS for permission, then posts a test notification. Click Allow when the prompt appears. macOS asks only once, so if Flinder ends up not allowed, turn it on in System Settings > Notifications > Flinder. Without the helper, or with notifications off, alerts fall back to plain `osascript` notifications.
+It builds the helper with the Xcode command line tools, installs it to `~/Applications/Flinder.app` and asks macOS for permission, then posts a test notification. Click Allow when the prompt appears. macOS asks only once, so if Flinder ends up not allowed, turn it on in System Settings > Notifications > Flinder.
+
+Clicking an alert opens that trip's page on the local server, `http://localhost:<port>/trips/<id>`, whatever `web_url` is set to.
+
+If alerts show up as "Script Editor" and clicking them opens Script Editor, Flinder.app is missing or not allowed to notify, and alerts are going through the `osascript` fallback so they are not lost. `flinder check` logs a warning with the helper's error when that happens. To find out which path is in use:
+
+```sh
+flinder notify-test
+```
+
+It sends a test notification that opens the trips page (`http://localhost:<port>/`) and prints `delivered by: Flinder.app`, or `delivered by: osascript fallback` with the helper's error and the fix, exiting 1. The fix is to turn on Flinder in System Settings > Notifications, or run `scripts/notifier` if Flinder.app is not installed.
 
 Data lives in `~/Library/Application Support/flinder/` (override with `FLINDER_HOME`).
 
@@ -50,11 +60,11 @@ claude_model = "sonnet"
 claude_config_dir = "/Users/me/.claude-work"  # Claude login the web chat uses
 booking_candidates = 4  # outbound flights per search that look up return flights
 top_trips = 5           # complete trips kept, each with a booking link
-web_url = "https://example.ts.net:8447"  # where notification clicks open the web UI
+web_url = "https://example.ts.net:8447"  # extra address the web UI is reached at, such as tailscale serve
 mcp_token = "..."       # bearer token for the HTTP MCP endpoint; set with `flinder mcp-token`
 ```
 
-`web_url` is the address notification links use; it defaults to `http://127.0.0.1:<port>`. Set it when the web UI is reached through a proxy, such as `tailscale serve`, rather than the local bind address.
+Set `web_url` when the web UI is also reached through a proxy, such as `tailscale serve`, so the server accepts requests for that host. Notification links do not use it; they always open `http://localhost:<port>`.
 
 ```sh
 chmod 600 ~/Library/Application\ Support/flinder/config.toml

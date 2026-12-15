@@ -822,7 +822,7 @@ async fn tracked_trip_times_reach_the_search() {
 }
 
 #[tokio::test]
-async fn alerts_from_one_run_become_one_notification_per_trip() {
+async fn alerts_from_one_run_become_one_local_notification_per_trip_even_with_web_url() {
     let google = FakeSource::new()
         .with_itineraries("JFK", "LAX", day(), vec![itinerary("JFK", "LAX", 300)])
         .with_itineraries(
@@ -855,13 +855,13 @@ async fn alerts_from_one_run_become_one_notification_per_trip() {
             body: "JFK→LAX 2030-06-11 $280 (below target)\nJFK→LAX 2030-06-10 $300 (below target)"
                 .into(),
             group: format!("trip-{id}"),
-            url: Some(format!("https://flinder.example.ts.net:8447/trips/{id}")),
+            url: Some(format!("http://localhost:3210/trips/{id}")),
         }]
     );
 }
 
 #[tokio::test]
-async fn rules_hitting_the_same_fare_share_a_line_and_link_locally_by_default() {
+async fn rules_hitting_the_same_fare_share_a_line() {
     let mut band = insight(400);
     band.typical_high = Some(600);
     let google = Arc::new(FakeSource::new().with_result(
@@ -894,6 +894,6 @@ async fn rules_hitting_the_same_fare_share_a_line_and_link_locally_by_default() 
     );
     assert_eq!(
         sent[0].url.as_deref(),
-        Some(format!("http://127.0.0.1:3210/trips/{id}").as_str())
+        Some(format!("http://localhost:3210/trips/{id}").as_str())
     );
 }
