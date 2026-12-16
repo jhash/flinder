@@ -3,6 +3,7 @@ use std::hash::Hash;
 
 use chrono::{Datelike, NaiveDate};
 use flinder_core::dates::pair_text;
+use flinder_core::rank::without_stop_limit;
 use flinder_core::{
     AirportTier, Cabin, CalendarQuery, DatePair, DatePrice, Itinerary, LegTimes, Passengers,
     Preferences, PriceInsight, Ranked, RankedTrip, SearchQuery, SourceError, TripDates, TripOption,
@@ -87,6 +88,8 @@ struct ChosenTrips {
 }
 
 pub(crate) const NO_FIT_WARNING: &str = "No flights match your times; showing the closest";
+pub(crate) const STRICT_WARNING: &str =
+    "No trips fit your strict preferences (bedtime, times and stop limit), so nothing is shown";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PairPlan {
@@ -314,6 +317,8 @@ impl Engine {
         }
         if let Some(max) = req.max_stops.filter(|_| nothing_within_limit(&outcome)) {
             outcome.warnings.push(within_limit_warning(max));
+        } else if strict.strict && nothing_within_limit(&outcome) {
+            outcome.warnings.push(STRICT_WARNING.into());
         }
         Ok(outcome)
     }
@@ -739,13 +744,6 @@ fn worth_its_own_search(prefs: &Preferences, code: &str) -> bool {
         prefs.home.tier_of(code),
         Some(AirportTier::Preferred | AirportTier::Acceptable { .. })
     )
-}
-
-fn without_stop_limit(prefs: &Preferences) -> Option<Preferences> {
-    prefs.max_stops.map(|_| Preferences {
-        max_stops: None,
-        ..prefs.clone()
-    })
 }
 
 fn chosen_prefs<'a>(
