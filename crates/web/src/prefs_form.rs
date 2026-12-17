@@ -78,6 +78,7 @@ pub struct PrefsForm {
     #[serde(deserialize_with = "window_text")]
     pub ret_arrive: String,
     pub early_late: String,
+    pub strict: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -104,6 +105,7 @@ pub enum Field {
     SeparateTicketBuffer,
     Window(usize),
     EarlyLate,
+    Strict,
 }
 
 impl Field {
@@ -131,6 +133,7 @@ impl Field {
             Field::Children => "children",
             Field::SeparateTicketBuffer => "separate-ticket-buffer",
             Field::EarlyLate => "early-late",
+            Field::Strict => "strict",
         };
         format!("pref-{name}")
     }
@@ -159,6 +162,7 @@ impl Field {
             Field::Children => "Children",
             Field::SeparateTicketBuffer => "Separate-ticket gap",
             Field::EarlyLate => "Cost outside your times",
+            Field::Strict => "Hide flights that break these rules",
         };
         label.to_string()
     }
@@ -287,6 +291,7 @@ impl PrefsForm {
             ret_depart: prefs.times.ret.depart.text(),
             ret_arrive: prefs.times.ret.arrive.text(),
             early_late: group_thousands(prefs.early_late_per_hour),
+            strict: prefs.strict,
         }
     }
 
@@ -341,6 +346,7 @@ impl PrefsForm {
         }
         prefs.times = self.times(&mut check);
         prefs.early_late_per_hour = check.money(Field::EarlyLate, &self.early_late);
+        prefs.strict = self.strict;
         prefs.currency = self.currency.trim().to_ascii_uppercase();
         if prefs.currency.len() != 3 || !prefs.currency.chars().all(|c| c.is_ascii_alphabetic()) {
             check.fail(Field::Currency, "Choose a currency.");
@@ -608,6 +614,7 @@ mod tests {
         assert_eq!(form.separate_ticket_buffer, "12");
         assert_eq!(form.windows(), ["07:00-", "", "07:00-", ""]);
         assert_eq!(form.early_late, "50");
+        assert!(!form.strict);
         assert!(form.issues().is_empty(), "{:?}", form.issues());
     }
 
@@ -662,6 +669,7 @@ mod tests {
                 ret: LegTimes::default(),
             },
             early_late_per_hour: 1250,
+            strict: true,
         };
         let form = PrefsForm::from_prefs(&custom);
         assert_eq!(form.airports[3].airport, "QQQ");
@@ -669,6 +677,7 @@ mod tests {
         assert_eq!(form.city_code, "");
         assert_eq!(form.windows(), ["08:00-20:00", "-22:30", "", ""]);
         assert_eq!(form.early_late, "1,250");
+        assert!(form.strict);
         assert_eq!(form.apply(Preferences::default()), Ok(custom.clone()));
         let allow = Preferences {
             red_eye: RedEyePolicy::Allow,
@@ -1067,6 +1076,7 @@ mod tests {
             ("ret_arrive][after", ""),
             ("ret_arrive][before", "21%3A15"),
             ("early_late", "60"),
+            ("strict", "true"),
         ];
         let body: Vec<String> = fields
             .iter()
@@ -1085,5 +1095,6 @@ mod tests {
         assert_eq!(form.red_eye_hours, "");
         assert_eq!(form.windows(), ["09:00-", "", "", "-21:15"]);
         assert_eq!(form.early_late, "60");
+        assert!(form.strict);
     }
 }

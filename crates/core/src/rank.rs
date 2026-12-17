@@ -183,6 +183,16 @@ pub(crate) fn uses_last_resort(prefs: &Preferences, homes: &[String]) -> bool {
         .any(|code| matches!(prefs.home.tier_of(code), Some(AirportTier::LastResort)))
 }
 
+pub fn without_stop_limit(prefs: &Preferences) -> Option<Preferences> {
+    if prefs.strict {
+        return None;
+    }
+    prefs.max_stops.map(|_| Preferences {
+        max_stops: None,
+        ..prefs.clone()
+    })
+}
+
 pub(crate) fn score(legs: &[Leg<'_>], price: i64, prefs: &Preferences) -> Option<CostBreakdown> {
     let mut notes = Vec::new();
     let mut airport_cost = 0;
@@ -201,8 +211,13 @@ pub(crate) fn score(legs: &[Leg<'_>], price: i64, prefs: &Preferences) -> Option
         }
         airport_cost += leg_airport_cost(leg, prefs, &mut notes)?;
         red_eye_cost += leg_red_eye_cost(leg, prefs, &mut notes)?;
-        late_cost += leg_late_cost(leg, prefs, &mut notes);
-        times_cost += leg_times_cost(leg, prefs, &mut notes);
+        let leg_late = leg_late_cost(leg, prefs, &mut notes);
+        let leg_times = leg_times_cost(leg, prefs, &mut notes);
+        if prefs.strict && (leg_late > 0 || leg_times > 0) {
+            return None;
+        }
+        late_cost += leg_late;
+        times_cost += leg_times;
     }
 
     let minutes: i64 = legs
@@ -674,6 +689,51 @@ mod tests {
             100,
         );
         assert!(rank(vec![one_stop], &prefs).is_empty());
+    }
+
+    #[test]
+    fn strict_drops_a_leg_that_lands_past_bedtime() {
+        let late = || timed("JFK", "LAX", "2026-12-10T17:00", "2026-12-10T20:46", 406);
+        assert_eq!(rank(vec![late()], &Preferences::default()).len(), 1);
+        let strict = Preferences {
+            strict: true,
+            ..Preferences::default()
+        };
+        assert!(rank(vec![late()], &strict).is_empty());
+        let on_time = timed("JFK", "LAX", "2026-12-10T08:00", "2026-12-10T11:20", 380);
+        assert_eq!(rank(vec![on_time], &strict).len(), 1);
+    }
+
+    #[test]
+    fn strict_drops_a_leg_outside_the_time_windows() {
+        let early = || timed("JFK", "LAX", "2026-12-10T06:15", "2026-12-10T09:35", 380);
+        assert_eq!(rank(vec![early()], &Preferences::default()).len(), 1);
+        let strict = Preferences {
+            strict: true,
+            ..Preferences::default()
+        };
+        assert!(rank(vec![early()], &strict).is_empty());
+        let free = Preferences {
+            early_late_per_hour: 0,
+            ..strict
+        };
+        assert_eq!(rank(vec![early()], &free).len(), 1);
+    }
+
+    #[test]
+    fn strict_blocks_the_stop_fallback() {
+        let nonstop_only = Preferences {
+            max_stops: Some(0),
+            ..Preferences::default()
+        };
+        let widened = without_stop_limit(&nonstop_only).unwrap();
+        assert_eq!(widened.max_stops, None);
+        let strict = Preferences {
+            strict: true,
+            ..nonstop_only
+        };
+        assert!(without_stop_limit(&strict).is_none());
+        assert!(without_stop_limit(&Preferences::default()).is_none());
     }
 
     #[test]

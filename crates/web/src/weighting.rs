@@ -120,11 +120,12 @@ fn clock_text(minutes: i64) -> String {
 fn priced(itinerary: Itinerary, prefs: &Preferences) -> Option<Priced> {
     let stops = i64::from(itinerary.stops());
     let hours = i64::from(itinerary.total_duration_min) / 60;
-    let without_windows = Preferences {
+    let weights_only = Preferences {
         times: Default::default(),
+        strict: false,
         ..prefs.clone()
     };
-    let ranked = rank(vec![itinerary], &without_windows).into_iter().next()?;
+    let ranked = rank(vec![itinerary], &weights_only).into_iter().next()?;
     Some(Priced {
         hours,
         stops,

@@ -231,6 +231,7 @@ fn PrefsEditor(save: ServerAction<SavePrefs>, initial: PrefsForm) -> impl IntoVi
             <FlightSection form checks symbol />
             <BedtimeSection form checks symbol applied />
             <TimesSection form checks symbol />
+            <StrictSection form />
             <CostSection form checks symbol />
             <Weighting applied form />
             <div class="form-actions prefs-actions">
@@ -877,6 +878,33 @@ fn TimesSection(
                 />
                 <Hint field=Field::EarlyLate>"Per hour outside a window, charged by the minute; 0 turns it off."</Hint>
                 <FieldError id=error_id(Field::EarlyLate) message=checks.message(Field::EarlyLate) />
+            </div>
+        </section>
+    }
+    .into_any()
+}
+
+#[component]
+fn StrictSection(form: RwSignal<PrefsForm>) -> impl IntoView {
+    let checked = Memo::new(move |_| form.with(|f| f.strict));
+    view! {
+        <section class="card prefs-section" aria-labelledby="strict-title">
+            <h2 id="strict-title">"Hard limits"</h2>
+            <div class="field">
+                <label class="check">
+                    <input
+                        type="checkbox"
+                        id=Field::Strict.id()
+                        name="prefs[strict]"
+                        value="true"
+                        aria-describedby=hint_id(Field::Strict)
+                        checked=move || checked.get()
+                        prop:checked=move || checked.get()
+                        on:change=move |ev| form.update(|f| f.strict = event_target_checked(&ev))
+                    />
+                    <span>{Field::Strict.label()}</span>
+                </label>
+                <Hint field=Field::Strict>"Drops every flight that lands past your bedtime cutoff, misses one of your times, or has more stops than your max, and never falls back to flights with more stops. A rule whose cost is 0 stays off. Without this, those flights still show and just cost more."</Hint>
             </div>
         </section>
     }

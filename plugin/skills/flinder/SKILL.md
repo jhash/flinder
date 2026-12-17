@@ -38,7 +38,8 @@ Flinder searches Google Flights for the user's home airports, ranks trips by the
 3. "Stop watching" means `set_trip_active` with `active: false`; it keeps history and can be resumed. Use `delete_trip` only when the user says remove or delete, since it cannot be undone. Both take `trip_ids` for several trips in one call and report a status per id.
 4. `get_trip` shows exactly what a trip watches; use it to confirm before changing one.
 5. `target_price` is the alert threshold for the whole party's total.
-6. Stops: `max_stops` on `search_flights`, `track_trip` or `update_trip` is a hard limit per leg (0 nonstop, 1, or 2) that is never widened; if nothing fits, results are empty with a warning. Without it the user's `max_stops` preference applies, and when nothing fits that the search shows flights with more stops and warns. Use a trip limit when the user says something like "no more than one stop on this trip".
+6. Stops: `max_stops` on `search_flights`, `track_trip` or `update_trip` is a hard limit per leg (0 nonstop, 1, or 2) that is never widened; if nothing fits, results are empty with a warning. Without it the user's `max_stops` preference applies, and when nothing fits that the search shows flights with more stops and warns (never under strict preferences, see 7). Use a trip limit when the user says something like "no more than one stop on this trip".
+7. Strict preferences: when `get_preferences` shows `strict: true`, flights that land past the bedtime cutoff, miss a `times` window or exceed the `max_stops` preference are hidden rather than ranked lower, and the stop limit never widens. Empty results then mean nothing fits the rules; say so and offer a one-off search with looser `times` or `max_stops` instead of turning strict off. Change it with `set_preferences` only when the user asks to hide (or show again) flights that break their rules.
 
 ## Multi-city
 

@@ -2091,6 +2091,36 @@ async fn nonstop_only_search_without_nonstops_shows_flights_with_stops() {
 }
 
 #[tokio::test]
+async fn strict_nonstop_only_search_never_widens_to_stops() {
+    let day = pair("2030-03-10", None);
+    let google = Arc::new(FakeSource::new().with_itineraries(
+        "JFK",
+        "LAX",
+        day,
+        vec![via_ord("JFK", "LAX", "XX1", "2030-03-10", 250)],
+    ));
+    let engine = nonstop_only_engine(google.clone()).await;
+    let mut prefs = engine.store.load_prefs().await.unwrap();
+    prefs.strict = true;
+    engine.store.save_prefs(&prefs).await.unwrap();
+
+    let outcome = engine
+        .search(&request(&["JFK"], one_way("2030-03-10")))
+        .await
+        .unwrap();
+
+    assert!(outcome.trips.is_empty());
+    assert_eq!(
+        outcome.warnings,
+        vec![
+            "No trips fit your strict preferences (bedtime, times and stop limit), so nothing is shown"
+        ]
+    );
+    let stops: Vec<Option<u8>> = google.search_calls().iter().map(|q| q.max_stops).collect();
+    assert_eq!(stops, vec![Some(0)]);
+}
+
+#[tokio::test]
 async fn nonstop_only_search_keeps_nonstops_when_there_are_some() {
     let day = pair("2030-03-10", None);
     let google = Arc::new(FakeSource::new().with_itineraries(

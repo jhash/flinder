@@ -97,6 +97,8 @@ pub struct Preferences {
     pub times: TripTimes,
     #[serde(default = "default_early_late_per_hour")]
     pub early_late_per_hour: i64,
+    #[serde(default)]
+    pub strict: bool,
 }
 
 pub const MAX_BEDTIME_BUFFER_MINUTES: u16 = 720;
@@ -201,6 +203,7 @@ impl Default for Preferences {
             default_children: 0,
             times: default_times(),
             early_late_per_hour: default_early_late_per_hour(),
+            strict: false,
         }
     }
 }

@@ -85,7 +85,7 @@ pub fn parse_alliances(text: &str) -> Result<Vec<Alliance>> {
         .collect()
 }
 
-pub const KEYS: [&str; 15] = [
+pub const KEYS: [&str; 16] = [
     "home",
     "time_value",
     "stop_penalty",
@@ -101,6 +101,7 @@ pub const KEYS: [&str; 15] = [
     "currency",
     "adults",
     "children",
+    "strict",
 ];
 
 pub fn value_text(prefs: &Preferences, key: &str) -> Option<String> {
@@ -127,6 +128,7 @@ pub fn value_text(prefs: &Preferences, key: &str) -> Option<String> {
         "currency" => prefs.currency.clone(),
         "adults" => prefs.default_adults.to_string(),
         "children" => prefs.default_children.to_string(),
+        "strict" => prefs.strict.to_string(),
         _ => return None,
     };
     Some(text)
@@ -191,6 +193,7 @@ pub fn apply(prefs: &mut Preferences, key: &str, value: &str) -> Result<()> {
         "currency" => updated.currency = parse_currency(value)?,
         "adults" => updated.default_adults = parse_count(key, value)?,
         "children" => updated.default_children = parse_count(key, value)?,
+        "strict" => updated.strict = parse_flag(key, value)?,
         _ => bail!("unknown key {key:?}, expected one of {}", KEYS.join(", ")),
     }
     check_party(&updated)?;
@@ -202,6 +205,12 @@ fn parse_count(key: &str, value: &str) -> Result<u8> {
     value
         .parse()
         .with_context(|| format!("{key} must be a whole number, got {value:?}"))
+}
+
+fn parse_flag(key: &str, value: &str) -> Result<bool> {
+    value
+        .parse()
+        .with_context(|| format!("{key} must be true or false, got {value:?}"))
 }
 
 fn check_party(prefs: &Preferences) -> Result<()> {
@@ -487,6 +496,7 @@ mod tests {
             default_children: 2,
             times: defaults.times,
             early_late_per_hour: defaults.early_late_per_hour,
+            strict: !defaults.strict,
         };
         for key in KEYS {
             let text = value_text(&defaults, key).unwrap();
@@ -511,6 +521,7 @@ mod tests {
         assert_eq!(text("separate_ticket_buffer"), "12");
         assert_eq!(text("adults"), "1");
         assert_eq!(text("children"), "0");
+        assert_eq!(text("strict"), "false");
         assert!(value_text(&prefs, "nope").is_none());
     }
 
