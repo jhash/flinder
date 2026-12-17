@@ -128,11 +128,11 @@ fn payload_of(js: &str) -> Result<Value, SourceError> {
         .split_once("data:")
         .ok_or_else(|| SourceError::Parse("missing data marker".into()))?
         .1;
-    let json = after
-        .rsplit_once(',')
-        .ok_or_else(|| SourceError::Parse("missing data terminator".into()))?
-        .0;
-    serde_json::from_str(json).map_err(|e| SourceError::Parse(e.to_string()))
+    serde_json::Deserializer::from_str(after)
+        .into_iter::<Value>()
+        .next()
+        .ok_or_else(|| SourceError::Parse("missing data payload".into()))?
+        .map_err(|e| SourceError::Parse(e.to_string()))
 }
 
 pub fn parse_ds1(js: &str, currency: &str) -> Result<SearchResult, SourceError> {
@@ -326,5 +326,26 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(err, SourceError::Empty));
+    }
+
+    #[test]
+    fn short_payload_before_busy_side_channel_is_empty_not_parse_error() {
+        let js = include_str!("../../tests/fixtures/google_no_results_side_channel_ds1.js");
+        let err = parse_ds1(js, "USD").unwrap_err();
+        assert!(matches!(err, SourceError::Empty), "{err}");
+    }
+
+    #[test]
+    fn results_survive_a_side_channel_with_commas() {
+        let js = js(vec![item(vec![simple_leg()], Some(90))], Value::Null)
+            .replace("sideChannel: {}", r#"sideChannel: {"a":[1,2],"b":3}"#);
+        let r = parse_ds1(&js, "USD").unwrap();
+        assert_eq!(r.itineraries[0].price.amount, 90);
+    }
+
+    #[test]
+    fn unparseable_payload_is_parse_error() {
+        let err = parse_ds1("AF({data:[1,2, sideChannel: {}});", "USD").unwrap_err();
+        assert!(matches!(err, SourceError::Parse(_)));
     }
 }
